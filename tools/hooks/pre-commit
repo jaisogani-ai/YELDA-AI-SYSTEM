@@ -12,8 +12,16 @@
 #    Refuses a commit containing a colour literal in a component. Semantic
 #    tokens carry meaning; #FF6B4A does not. tokens.css is the only exception.
 #
-# Both are bypassable with --no-verify. That is deliberate: a guard that cannot
-# be bypassed gets deleted, and bypassing it knowingly is better than either.
+# 3. SECRET MATERIAL
+#    Refuses a commit that stages an env file, or whose staged content contains
+#    a key-shaped string. .gitignore already excludes .env, but a gitignore is
+#    one `git add -f` away from being irrelevant, and a leaked key cannot be
+#    unleaked by a later commit. Obvious placeholders are allowed so that
+#    .env.example stays committable.
+#
+# All three are bypassable with --no-verify. That is deliberate: a guard that
+# cannot be bypassed gets deleted, and bypassing it knowingly is better than
+# either.
 #
 # Install:  git config core.hooksPath tools/hooks
 
@@ -69,6 +77,45 @@ if [ -n "$HEX_OFFENDERS" ]; then
       FAIL=1
     fi
   done <<< "$HEX_OFFENDERS"
+fi
+
+# --- 3. secret material ----------------------------------------------------
+# An env file must never be staged. .env.example is the one committed template.
+ENV_STAGED=$(git diff --cached --name-only --diff-filter=ACM \
+  | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)
+
+if [ -n "$ENV_STAGED" ]; then
+  echo ""
+  echo "  BLOCKED — env file staged"
+  echo "$ENV_STAGED" | sed 's/^/      /'
+  echo ""
+  echo "  .env holds live credentials and is gitignored. Only .env.example,"
+  echo "  which contains placeholders, belongs in the repository."
+  echo ""
+  echo "    git restore --staged <file>"
+  echo ""
+  FAIL=1
+fi
+
+# Key-shaped strings in staged content, placeholders excluded.
+SECRET_HITS=$(git diff --cached -U0 --diff-filter=ACM \
+  | grep -E '^\+' \
+  | grep -vE '^\+\+\+' \
+  | grep -nEi 'sk-ant-[a-z0-9_-]{12,}|sk-[a-z0-9]{32,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+  | grep -vEi 'REPLACE|EXAMPLE|PLACEHOLDER|YOUR[_-]|xxxx|<[^>]*>|\.\.\.' || true)
+
+if [ -n "$SECRET_HITS" ]; then
+  echo ""
+  echo "  BLOCKED — key-shaped string in staged content"
+  echo "$SECRET_HITS" | cut -c1-120 | sed 's/^/      /'
+  echo ""
+  echo "  This looks like live credential material. Move it to .env, which is"
+  echo "  gitignored, and reference it from the environment instead."
+  echo ""
+  echo "  If it is already committed, rotate the key — removing it from the"
+  echo "  working tree does not remove it from history."
+  echo ""
+  FAIL=1
 fi
 
 exit $FAIL
