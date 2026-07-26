@@ -115,16 +115,39 @@ a hallucination is a refusal, not a wrong number.
 **An LLM at ② or ③ is not safe** and is not supported. That is where every
 text-to-SQL product puts it, and it is why they score 21%.
 
-**Why ① is not built:** the holdout sits at 98.2% without it. The failures that
-remain are missing Kannada synonyms and vowel-sign ASR substitutions — both
-fixed by editing `layer.yaml`, which is a data change an SME can make and a
-reviewer can inspect. Adding a model to solve a problem a YAML edit solves is
-the wrong trade.
+### ① is built, and it is off
 
-**When ① becomes worth it:** when KSP-officer-authored questions arrive and the
-holdout falls. Officers will use station slang, abbreviations and phrasings no
-outsider would invent. At that point a paraphrase normaliser earns its keep —
-and the governance layer that makes it safe is already built and tested.
+`api/yelda/semantic/normaliser.py`, selected by `YELDA_NORMALISER=claude`.
+Unset — the default, and what ships — it resolves to `NullNormaliser`: no key,
+no import, no outbound call, and the numbers at the top of this file hold
+exactly.
+
+Five constraints make it safe enough to ship at all, each with a test:
+
+| | |
+|---|---|
+| **Off by default** | A typo in config fails *closed* to the air-gapped path, never open |
+| **Second chance only** | It runs *after* an `UNRESOLVED_METRIC` refusal, never before. A question the deterministic path already answers is never sent anywhere — so enabling it is arithmetically incapable of turning a right answer wrong. The worst case is a refusal that stays a refusal |
+| **Policy refusals are never retried** | Person-level scoring and protected-attribute questions are ineligible. Rephrasing a banned question until it resolves is the attack the refusal layer exists to stop |
+| **It never sees case data** | It is handed the question and the metric *labels* from `layer.yaml`. `build_prompt(question, vocabulary)` has no `conn`, no `rows`, no `principal` — there is no parameter through which case data could arrive, and a test asserts the signature stays that way |
+| **Egress guard** | Even the question is withheld if it carries an FIR number, phone number, Aadhaar-shaped digit run, or email. Under DPDP the defensible transfer is a vocabulary lookup, never a person |
+
+Its output is not trusted: it goes back through the same `resolve()` as any
+typed question. It resolves to a governed metric or the refusal stands. It
+cannot name a table, write a predicate, or reach the compiler. `provenance.
+paraphrase` records both texts *inside the hashed body*, so an answer reached
+this way cannot later be described as deterministic.
+
+**Why it stays off by default:** the holdout sits at 98.2% without it. The
+failures that remain are missing Kannada synonyms and vowel-sign ASR
+substitutions — both fixed by editing `layer.yaml`, a data change an SME can
+make and a reviewer can inspect. Adding a model to solve a problem a YAML edit
+solves is the wrong trade.
+
+**When to turn it on:** when KSP-officer-authored questions arrive and the
+holdout falls. Officers use station slang and abbreviations no outsider would
+invent. The socket is there, tested, and bounded — so that decision is a config
+change and not a rebuild.
 
 ---
 
@@ -149,7 +172,7 @@ Stated plainly, because the trade is real:
 
 | | |
 |---|---|
-| API keys required | **none** |
+| API keys required | **none** (socket ① is opt-in and ships off) |
 | Internet required | **none** |
 | Per-query cost | **zero** |
 | Data leaving the deployment | **none** |

@@ -15,3 +15,6 @@ client/case/
 client/audit/
 client/404/
 web/out/
+
+# Local dev-server launch config
+.claude/

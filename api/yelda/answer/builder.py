@@ -24,6 +24,7 @@ from datetime import datetime
 from typing import Any
 
 from ..dsl.compiler import CompiledQuery, Principal, compile_query
+from ..semantic.normaliser import Normaliser, Paraphrase, get_normaliser
 from ..semantic.resolver import (
     CONFIDENCE_FLOOR,
     ClarificationSignal,
@@ -38,6 +39,13 @@ SEMANTIC_VERSION = "2026.07.26-r3"
 # Provenance FIR sampling. Showing every FIR id behind a 4,000-row aggregate is
 # noise; showing none is unaccountable. Twenty is enough to spot-check.
 PROVENANCE_SAMPLE = 20
+
+# The provenance stamp on the overwhelming majority of answers: resolved from
+# the officer's own words, first pass, nothing sent anywhere.
+NOT_NORMALISED = Paraphrase(
+    original="", rephrased=None, applied=False,
+    reason="resolved deterministically on the first pass",
+)
 
 
 @dataclass
@@ -151,10 +159,74 @@ def build_answer(
     now: datetime | None = None,
     context_metric: str | None = None,
     context_filters: list | None = None,
+    normaliser: Normaliser | None = None,
 ) -> AnswerObject:
+    """Resolve a question, with one optional second chance on refusal.
+
+    The deterministic path runs first and unconditionally. Socket ① — the
+    optional paraphrase normaliser — is consulted ONLY when that path refuses
+    for UNRESOLVED_METRIC, and its output is re-resolved by the same
+    deterministic machinery. A question the system already answers is never sent
+    anywhere, so enabling the normaliser cannot perturb a correct answer; the
+    worst case is that a refusal remains a refusal.
+
+    With `YELDA_NORMALISER` unset — the default — this is exactly the air-gapped
+    single-pass build.
+    """
     started = time.perf_counter()
     now = now or datetime.now()
     question = unicodedata.normalize("NFC", question.strip())
+
+    first = _build_once(
+        conn, question, principal, stations, now, context_metric, context_filters,
+        started, NOT_NORMALISED,
+    )
+    if not _is_retryable_refusal(first):
+        return first
+
+    paraphrase = (normaliser or get_normaliser()).rephrase(question)
+    if not paraphrase.applied or not paraphrase.rephrased:
+        # Record that the socket was consulted and declined, so a reviewer can
+        # tell "no normaliser configured" from "normaliser found nothing".
+        first.provenance["paraphrase"] = paraphrase.to_dict()
+        return first
+
+    second = _build_once(
+        conn, paraphrase.rephrased, principal, stations, now,
+        context_metric, context_filters, started, paraphrase,
+    )
+    # A rephrasing that also fails to resolve buys nothing; return the original
+    # refusal so the officer sees their own words, not the model's.
+    if second.response_type == "REFUSAL":
+        first.provenance["paraphrase"] = paraphrase.to_dict()
+        return first
+    return second
+
+
+def _is_retryable_refusal(answer: AnswerObject) -> bool:
+    """Only an unresolved measure is worth a second pass.
+
+    A policy refusal (person-level scoring, protected attributes) must NEVER be
+    retried — rephrasing a banned question until it resolves is precisely the
+    attack the refusal layer exists to stop.
+    """
+    return (
+        answer.response_type == "REFUSAL"
+        and (answer.refusal or {}).get("reason_code") == "UNRESOLVED_METRIC"
+    )
+
+
+def _build_once(
+    conn,
+    question: str,
+    principal: Principal,
+    stations: list[dict] | None,
+    now: datetime,
+    context_metric: str | None,
+    context_filters: list | None,
+    started: float,
+    paraphrase: Paraphrase,
+) -> AnswerObject:
     language = _detect_language(question)
     aid = _answer_id(question, now)
 
@@ -166,7 +238,7 @@ def build_answer(
     if isinstance(signal, ClarificationSignal):
         return _clarification_answer(aid, signal, now, started, language)
     if signal is not None:
-        return _refusal_answer(aid, signal, now, started, language)
+        return _refusal_answer(aid, signal, now, started, language, paraphrase)
 
     executed = []
     for cand in candidates:
@@ -181,7 +253,8 @@ def build_answer(
     executed = [e for e in executed if e[1] is not None]
     if not executed:
         return _refusal_answer(
-            aid, refusal_by_code("UNRESOLVED_METRIC"), now, started, language
+            aid, refusal_by_code("UNRESOLVED_METRIC"), now, started, language,
+            paraphrase,
         )
 
     ranked = _rerank(executed)
@@ -191,7 +264,7 @@ def build_answer(
         return _refusal_answer(
             aid,
             refusal_by_code("UNRESOLVED_METRIC", "The measure resolved but the query failed."),
-            now, started, language,
+            now, started, language, paraphrase,
         )
 
     agreeing = sum(
@@ -204,7 +277,8 @@ def build_answer(
 
     if score < CONFIDENCE_FLOOR:
         return _refusal_answer(
-            aid, refusal_by_code("BELOW_CONFIDENCE_THRESHOLD"), now, started, language
+            aid, refusal_by_code("BELOW_CONFIDENCE_THRESHOLD"), now, started, language,
+            paraphrase,
         )
 
     metric = resolution.metric
@@ -243,6 +317,9 @@ def build_answer(
         "data_source": "synthetic",
         "semantic_version": SEMANTIC_VERSION,
         "metric_owner": metric["owner"],
+        # Inside the hashed body, so an answer cannot later be said to have been
+        # reached deterministically when it was not.
+        "paraphrase": paraphrase.to_dict(),
     }
 
     compiled_payload = {
@@ -297,7 +374,8 @@ def build_answer(
 
 
 def _refusal_answer(
-    aid: str, signal: RefusalSignal, now: datetime, started: float, language: str
+    aid: str, signal: RefusalSignal, now: datetime, started: float, language: str,
+    paraphrase: Paraphrase = NOT_NORMALISED,
 ) -> AnswerObject:
     payload = {"refusal": signal.code, "answer_id": aid}
     return AnswerObject(
@@ -314,6 +392,7 @@ def _refusal_answer(
             "data_source": "synthetic",
             "semantic_version": SEMANTIC_VERSION,
             "metric_owner": None,
+            "paraphrase": paraphrase.to_dict(),
         },
         confidence={"score": 0.0, "tier": "low", "basis": f"refused: {signal.code}"},
         clarification=None,
