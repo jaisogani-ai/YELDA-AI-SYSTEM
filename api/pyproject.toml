@@ -13,6 +13,15 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.3", "httpx>=0.27"]
 
+# Socket ① only. Deliberately NOT a base dependency and deliberately NOT in
+# functions/yelda_api/requirements.txt, so the deployed Catalyst function has no
+# model SDK in it at all. Installing this is an explicit, separate act:
+#
+#     uv pip install -e ".[normaliser]"
+#
+# See ARCHITECTURE.md → "① is built, and it is off".
+normaliser = ["anthropic>=0.40"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

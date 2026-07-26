@@ -47,25 +47,38 @@ LLM_SDKS = [
 ]
 
 
-def test_no_llm_sdk_ships_in_any_deployment_manifest():
-    """The deployed runtime has no model SDK in it.
+def _declares_llm_sdk(text: str) -> str | None:
+    for lib in LLM_SDKS:
+        root = lib.split(".")[0]
+        if re.search(rf"^\s*[\"']?{re.escape(root)}\b", text.lower(), re.M):
+            return root
+    return None
 
-    Asserted against the manifests that decide what Catalyst actually installs,
-    not against whatever happens to be importable on a developer's laptop — the
-    laptop is not what gets procured.
+
+def test_the_deployed_function_bundles_no_llm_sdk():
+    """What Catalyst actually installs — the thing that gets procured.
+
+    Asserted against the deploy manifest, not against whatever happens to be
+    importable on a developer's laptop. The laptop is not the deployment, and
+    the previous version of this test could not tell the two apart.
     """
-    manifests = [
-        REPO / "functions" / "yelda_api" / "requirements.txt",
-        REPO / "api" / "pyproject.toml",
-    ]
-    for path in manifests:
-        if not path.exists():
-            continue
-        declared = path.read_text().lower()
-        for lib in LLM_SDKS:
-            root = lib.split(".")[0]
-            assert not re.search(rf"^\s*[\"']?{re.escape(root)}\b", declared, re.M), \
-                f"{path.name} declares an LLM SDK: {root}"
+    path = REPO / "functions" / "yelda_api" / "requirements.txt"
+    found = _declares_llm_sdk(path.read_text())
+    assert found is None, f"the deployed function would install an LLM SDK: {found}"
+
+
+def test_a_default_install_pulls_in_no_llm_sdk():
+    """`pip install -e .` yields the air-gapped build.
+
+    The SDK lives in the `normaliser` extra, so reaching socket ① requires
+    typing its name. It cannot arrive as a transitive surprise.
+    """
+    text = (REPO / "api" / "pyproject.toml").read_text()
+    base = text.split("[project.optional-dependencies]")[0]
+    found = _declares_llm_sdk(base)
+    assert found is None, f"base dependencies include an LLM SDK: {found}"
+    assert 'normaliser = ["anthropic' in text, \
+        "the socket-① extra is undeclared; installing it would be undocumented"
 
 
 def test_only_the_designated_socket_may_reference_an_llm_sdk():
