@@ -830,3 +830,12 @@ def verify_conversation_brief(conversation_id: str, claimed: str,
 def brief_font_status() -> dict:
     """Whether Kannada will render correctly, and from where."""
     return brief.font_status()
+
+
+@app.post("/replay/{chain_id}")
+def replay_chain(chain_id: str, conn=Depends(get_conn)) -> dict:
+    """Re-run a recorded agent chain and compare result hashes."""
+    try:
+        return agent_mod.replay(conn, chain_id, DEMO_NOW)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc

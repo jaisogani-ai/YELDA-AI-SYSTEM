@@ -305,3 +305,24 @@ BEFORE UPDATE ON turn
 BEGIN
     SELECT RAISE(ABORT, 'turn is append-only; corrections append a new turn');
 END;
+
+-- ---------------------------------------------------------------------------
+-- Agent orchestration: every run recorded for byte-identical replay.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE agent_chain (
+    id              TEXT PRIMARY KEY,
+    fir_id          INTEGER REFERENCES fir(id),
+    turn_id         TEXT,
+    started_at      TEXT NOT NULL,
+    total_ms        INTEGER NOT NULL,
+    seed            INTEGER NOT NULL,
+    entries_json    TEXT NOT NULL,
+    result_hash     TEXT NOT NULL
+);
+
+CREATE TRIGGER agent_chain_no_update
+BEFORE UPDATE ON agent_chain
+BEGIN
+    SELECT RAISE(ABORT, 'agent_chain is append-only');
+END;
