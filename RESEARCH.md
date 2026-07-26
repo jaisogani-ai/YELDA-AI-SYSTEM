@@ -403,3 +403,58 @@ Listed plainly so nothing here reaches a slide by accident.
 ---
 
 *Research pass 1 of 4. Next: DESIGN.md + tokens.css + P0 primitives.*
+
+---
+
+# PHASE 3/4 PRE-RESEARCH (26 Jul 2026)
+
+Verification of the claims the Phase 4 satellite reframe rests on, done before
+any code was written, because if these are wrong the strategy is wrong.
+
+## MSS — CONFIRMED, and there is a better number than the one in the brief
+
+| Claim | Status | Finding |
+|---|---|---|
+| MSS built by IBM (Indian Bureau of Mines) with BISAG Gandhinagar and MeitY | **CONFIRMED** | Ministry of Mines via IBM, with MeitY and Bhaskaracharya Institute for Space Applications and Geo-informatics (BISAG), Gandhinagar. ([PIB](https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=151684)) |
+| 500m buffer outside lease boundary | **CONFIRMED** | "Any unusual land use change activity observed on satellite imagery in a zone up to 500m from the boundary of mining lease area is captured and flagged off as Triggers." |
+| Phase I: 296 triggers → 287 verified → 47 confirmed | **CONFIRMED** | 296 triggers for major-mineral leases in 2016-17; states verified 287; unauthorised mining detected in 47. That is **16.4% precision**, not "roughly 16%" — use the exact figure. |
+| Operational since October 2016 | **CONFIRMED** | |
+| Karnataka generated 35 triggers, third-highest | **UNVERIFIED** | Could not source. Do not cite until confirmed. |
+
+**A stronger, more current figure the brief does not have.** Since inception MSS
+has sent **958 alerts** of illegal mining of major minerals to states. State
+governments acted on just **491 — 51%**. Only **14%** of alerts resulted in
+actual detection of illegal mining.
+([The Wire](https://m.thewire.in/article/business/a-system-to-identify-illegal-mining-raises-hundreds-of-alerts-governments-sleep-on-half-of-them))
+
+This is the better pitch number. "Half the alerts are never acted on" is a
+sharper statement of the gap than a precision figure, and it points directly at
+the triage problem rather than at the detector.
+
+## Prithvi-EO-2.0 — CONFIRMED
+
+Jointly developed by IBM, NASA and the Jülich Supercomputing Centre; 42
+contributors across 12 institutions. ViT with masked-autoencoder pretraining,
+3D patch embeddings and 3D positional encodings for spatiotemporal input. 300M
+and 600M variants. Pretrained on ~4.2M samples from NASA's Harmonized
+Landsat–Sentinel-2 archive. 600M outperforms its predecessor by 8% on GEO-Bench.
+Available on Hugging Face with the TerraTorch fine-tuning library.
+([arXiv 2412.02732](https://arxiv.org/abs/2412.02732),
+[Hugging Face](https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M),
+[GitHub](https://github.com/NASA-IMPACT/Prithvi-EO-2.0))
+
+## Vehicle re-identification — THE 76% FIGURE IS WRONG, AGAIN
+
+The Phase 3/4 brief reintroduces "published re-ID benchmarks reach roughly 76%
+rank-1 accuracy". **This was corrected in Phase 1 research (§2.7) and the
+correction still stands.** SOTA on VeRi-776 is **~96.6–97.0% rank-1**
+(mAP ~85.2).
+
+The decision to refuse cross-camera re-ID remains correct, but citing 76% is
+citing a number that does not exist in the literature, and a reviewer who knows
+the field will catch it. The defensible phrasing is that VeRi-776 assumes
+near-constant image scale and high image quality — conditions that do not hold
+on Karnataka street CCTV — so benchmark accuracy does not transfer to
+deployment.
+
+**Do not put 76% on a slide.**
