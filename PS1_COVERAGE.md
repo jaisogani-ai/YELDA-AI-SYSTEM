@@ -12,7 +12,7 @@ documented reasoning. **GAP** means not built and not justified.
 | 1 | Context-aware follow-up | **BUILT** | Deterministic anaphora; 4-turn sequence verified |
 | 1 | Save conversation as PDF | **BUILT** | Server-side, letterhead, appendices, verified body hash |
 | 1 | English + Kannada | **BUILT** | Resolved at the semantic layer, not by translation |
-| 1 | **Voice interaction** | **GAP** | Not built. See below. |
+| 1 | **Voice interaction** | **PARTIAL** | Adapters, fixture provider, speaking policy and WER harness built. IndicConformer not loaded — raises rather than faking |
 | **2** | Links: accused, victims, locations, accounts, incidents | **PARTIAL** | Case–case linkage built. Accounts not modelled |
 | 2 | Network visualisation | **PARTIAL** | Graph API built; no UI surface |
 | 2 | Organised-crime / repeat-offender networks | **PARTIAL** | Label-propagation communities over cases |
@@ -42,15 +42,13 @@ documented reasoning. **GAP** means not built and not justified.
 
 ## Score
 
-**23 BUILT · 5 PARTIAL · 1 REFUSED (documented) · 3 GAP**
+**23 BUILT · 6 PARTIAL · 1 REFUSED (documented) · 2 GAP**
 
-## The three gaps that actually matter, ranked
+## The two gaps that actually matter, ranked
 
-1. **Voice (§1)** — explicitly required and not built. Highest priority by a
-   distance: it is the only *named* capability with nothing behind it.
-2. **Social risk factors (§4)** — needs SHRUG ingestion, a multi-GB download
+1. **Social risk factors (§4)** — needs SHRUG ingestion, a multi-GB download
    plus an areal-interpolation join from police boundaries to census villages.
-3. **Early warning (§8)** — deliberately deferred. A forecast over synthetic
+2. **Early warning (§8)** — deliberately deferred. A forecast over synthetic
    population denominators would be theatre, and a forecast is the one output
    where being wrong sends officers somewhere real.
 

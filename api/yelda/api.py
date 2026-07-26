@@ -974,3 +974,43 @@ def trends_seasonal(offence_class: str | None = None, conn=Depends(get_conn)) ->
             "Tabular only; never mapped."),
         "data_source": "synthetic",
     }
+
+
+@app.get("/voice/status")
+def voice_status() -> dict:
+    """What voice can and cannot do in this build, stated plainly."""
+    from .voice.providers import IndicConformerASR, IndicTTS
+    return {
+        "asr_provider": "fixture",
+        "tts_provider": "fixture",
+        "asr_model_intended": IndicConformerASR.model,
+        "tts_model_intended": IndicTTS.model,
+        "live_model_loaded": False,
+        "source": "fixture",
+        "note": (
+            "IndicConformer (MIT, published on AIKosh — the Government of "
+            "India's own model registry) is the intended ASR. It is NOT loaded "
+            "in this build and the adapter raises rather than falling back to "
+            "the fixture provider, so a fixture result can never be mistaken "
+            "for a model result."
+        ),
+        "install": IndicConformerASR.INSTALL,
+        "routing": (
+            "Kannada audio -> Kannada text -> semantic layer. Never Kannada -> "
+            "English -> resolve; translating first compounds two error rates "
+            "and loses parity."
+        ),
+        "speaking_policy": (
+            "Answers are spoken and rendered. Refusals and clarifications are "
+            "rendered, never spoken alone — audio is transient, and an officer "
+            "who only hears 'I can't answer that' has no reason, no alternative "
+            "to tap, and no provenance to open."
+        ),
+    }
+
+
+@app.get("/voice/evaluation")
+def voice_evaluation() -> dict:
+    """WER and intent preservation on the Kannada fixture set."""
+    from .voice.evaluate import evaluate
+    return evaluate()

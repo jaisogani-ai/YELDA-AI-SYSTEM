@@ -45,6 +45,55 @@ def tokenize(text: str) -> list[str]:
     return _TOKEN_RE.findall(normalise(text))
 
 
+_KN_RANGE = "\u0c80-\u0cff"
+_KN_SPLIT = re.compile(f"(?<=[{_KN_RANGE}])\\s+(?=[{_KN_RANGE}])")
+
+
+@lru_cache(maxsize=4096)
+def kn_flex_pattern(phrase: str) -> re.Pattern | None:
+    """A pattern matching `phrase` with arbitrary extra whitespace inside it.
+
+    Kannada is agglutinative and the dominant Kannada ASR error is compound
+    splitting at a morpheme boundary: ಪ್ರಕರಣಗಳು comes back as ಪ್ರಕರಣ ಗಳು,
+    ಠಾಣೆವಾರು as ಠಾಣೆ ವಾರು. Exact-string synonym matching fails on every one,
+    and the officer's intent was never ambiguous.
+
+    Inserting an optional whitespace slot between characters recovers them
+    while PRESERVING THE MATCHED SPAN in the original question — which matters,
+    because the coverage gate measures what the question said that no matched
+    phrase accounted for. A blunt collapse of the whole question destroys token
+    structure and makes that gate unmeasurable.
+
+    This is not fuzzy matching. Characters must still appear in the declared
+    order; only whitespace is tolerated. English is untouched, so "the ft" can
+    never match "theft".
+    """
+    if not any("\u0c80" <= c <= "\u0cff" for c in phrase):
+        return None
+    parts = [re.escape(c) for c in phrase if not c.isspace()]
+    if len(parts) < 3:
+        return None
+    return re.compile(r"\s*".join(parts))
+
+
+def collapse_kannada(text: str) -> str:
+    """Remove whitespace occurring BETWEEN Kannada characters.
+
+    Kannada is agglutinative, and compound splitting at a morpheme boundary is
+    the dominant Kannada ASR error class: ಪ್ರಕರಣಗಳು is transcribed as
+    ಪ್ರಕರಣ ಗಳು, ಠಾಣೆವಾರು as ಠಾಣೆ ವಾರು. Exact-string synonym matching fails on
+    every one of those, and the officer's INTENT was never ambiguous.
+
+    Matching the whitespace-collapsed form recovers them. This is not fuzzy
+    matching — the collapsed forms are still compared exactly, so it cannot
+    introduce a match that the writer of layer.yaml did not declare. It only
+    removes a distinction Kannada morphology does not make.
+
+    English is untouched: "the ft" must never match "theft".
+    """
+    return _KN_SPLIT.sub("", normalise(text))
+
+
 @lru_cache(maxsize=1)
 def load_layer() -> dict:
     return yaml.safe_load(LAYER_PATH.read_text())
@@ -272,20 +321,33 @@ def parse_time_window(question: str, now: datetime) -> Filter | None:
 # ---------------------------------------------------------------------------
 
 def _phrase_hits(q: str, phrases: list[tuple]) -> list[tuple]:
-    """Longest-first, non-overlapping phrase matches."""
+    """Longest-first, non-overlapping phrase matches.
+
+    Returns (entry, matched_text). `matched_text` is the substring of the
+    ORIGINAL question that the phrase covered — which differs from the phrase
+    itself when flexible Kannada matching absorbed an ASR compound split, and
+    is what the coverage gate needs in order to stay measurable.
+    """
     hits, consumed = [], []
     for entry in phrases:
         phrase = entry[0]
         if len(phrase) < 3:
             continue
         pos = q.find(phrase)
+        matched = phrase
         if pos < 0:
-            continue
-        span = (pos, pos + len(phrase))
+            pattern = kn_flex_pattern(phrase)
+            if pattern is None:
+                continue
+            m = pattern.search(q)
+            if m is None:
+                continue
+            pos, matched = m.start(), m.group(0)
+        span = (pos, pos + len(matched))
         if any(not (span[1] <= s or span[0] >= e) for s, e in consumed):
             continue
         consumed.append(span)
-        hits.append(entry)
+        hits.append((entry, matched))
     return hits
 
 
@@ -364,7 +426,8 @@ def resolve(
     q = normalise(question)
     tokens = set(tokenize(question))
 
-    metric_hits = _phrase_hits(q, idx.metric_phrases)
+    metric_hits = [(e[0], e[1], e[2], matched)
+                   for e, matched in _phrase_hits(q, idx.metric_phrases)]
 
     used_fallback = False
     inherited_metric = False
@@ -393,7 +456,7 @@ def resolve(
                 if metric:
                     # weight 1.6 offsets the generic-opener penalty below: the
                     # phrase IS generic, but here it is the only signal there is.
-                    metric_hits = [(phrase, metric, 1.6)]
+                    metric_hits = [(phrase, metric, 1.6, phrase)]
                     used_fallback = True
                     break
 
@@ -402,7 +465,7 @@ def resolve(
 
     # Score each distinct metric.
     scored: dict[str, tuple[dict, float, list[str]]] = {}
-    for phrase, metric, weight in metric_hits:
+    for phrase, metric, weight, matched in metric_hits:
         # Longer, more specific phrases score higher; a phrase covering more of
         # the question is stronger evidence of what was asked.
         coverage = len(phrase) / max(len(q), 1)
@@ -420,7 +483,7 @@ def resolve(
 
     # Dimensions requested for grouping.
     group_by: list[str] = []
-    for phrase, dim in _phrase_hits(q, idx.dimension_phrases):
+    for (phrase, dim), _m in _phrase_hits(q, idx.dimension_phrases):
         if re.search(rf"\b(by|per|wise|each|ವಾರು|ಪ್ರಕಾರ)\b.{{0,12}}{re.escape(phrase)}", q) \
            or phrase.startswith("by ") or phrase.endswith("wise") or "ವಾರು" in phrase:
             if dim["name"] not in group_by:
@@ -428,7 +491,7 @@ def resolve(
 
     # Filters from dimension value vocabulary.
     filters: list[Filter] = []
-    for phrase, dim_name, canonical in _phrase_hits(q, idx.value_phrases):
+    for (phrase, dim_name, canonical), _m in _phrase_hits(q, idx.value_phrases):
         if not any(f.dimension == dim_name for f in filters):
             filters.append(Filter(dim_name, "==", canonical, phrase))
 
@@ -452,8 +515,8 @@ def resolve(
     limit = int(m.group(1)) if m else None
 
     # --- coverage gate ----------------------------------------------------
-    covered = [p for p, _m, _w in metric_hits]
-    covered += [p for p, _d in _phrase_hits(q, idx.dimension_phrases)]
+    covered = [matched or p for p, _m, _w, matched in metric_hits]
+    covered += [m for _e, m in _phrase_hits(q, idx.dimension_phrases)]
     covered += [f.source_phrase for f in filters]
     if window:
         covered.append(window.source_phrase)

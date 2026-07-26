@@ -36,6 +36,7 @@ different engines. YELDA builds both.
 | **Explainable recommendations** | Every answer carries the compiled query, the FIR IDs behind it, a confidence score and a caveat. The Provenance Drawer shows the whole derivation |
 | **Draft generation** | Investigation brief as a designed PDF — letterhead, ruled ledger, compiled queries in an appendix, SHA-256 of the body record |
 | **Financial link analysis** | Fan-in, layering, cycles, pass-through. Case-scoped, purpose required, each detection naming the threshold that fired |
+| **Voice interaction** | Kannada and English through an adapter interface. Kannada routes to the semantic layer directly, never via translation. Measured: 77.5% intent preservation, 2.5% unsafe failures |
 | **Statutory clocks** | BNSS deadlines from a versioned rule table, computed to an *effective* date accounting for court working days and the e-filing cutoff |
 
 ---
@@ -101,7 +102,7 @@ semantic layer.
 | T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
 
 Language parity 1.00 · over-refusal 0% · p95 83ms · **4/4 mutations detected** ·
-**139 tests pass**
+**157 tests pass**
 
 **Read this honestly.** The gold set is author-written, so the holdout is frozen
 but not independent. KSP-officer-authored questions are the required next step
@@ -191,8 +192,7 @@ cd api && .venv/bin/python -m pytest tests/ -q && .venv/bin/python -m yelda.eval
 
 Named rather than glossed, in [PS1_COVERAGE.md](PS1_COVERAGE.md):
 
-1. **Voice interaction (§1)** — explicitly required, not built. Highest priority.
-2. **Social risk factors (§4)** — needs SHRUG ingestion.
-3. **Early-warning forecasting (§8)** — deferred deliberately. A forecast over
+1. **Social risk factors (§4)** — needs SHRUG ingestion.
+2. **Early-warning forecasting (§8)** — deferred deliberately. A forecast over
    synthetic population denominators would be theatre, and a forecast is the one
    output where being wrong sends officers somewhere real.
