@@ -1,0 +1,576 @@
+# YELDA semantic layer
+#
+# THIS FILE IS THE ACCURACY CEILING OF THE ENTIRE SYSTEM.
+#
+# No language model ever sees the database schema. It sees this file. A question
+# that cannot be resolved to a metric declared here is REFUSED, not guessed at —
+# which is the whole reason the system does not need to win at text-to-SQL, where
+# frontier models score ~21% on comparable enterprise schemas (Spider 2.0).
+#
+# Every metric declares:
+#   owner       a named human accountable for its correctness
+#   synonyms    English, Kannada, and police jargon — jargon is not optional,
+#               officers say "CD file" and "B report", not "case diary" and
+#               "closure report"
+#   dimensions  what it may be sliced by
+#   caveat      rendered with every answer. A metric with no caveat is not shippable.
+#
+# When the schema changes and this file does not, answers become confidently
+# wrong. CI checks that every metric's joins still resolve.
+
+version: "2026.07.26-r3"
+
+# ---------------------------------------------------------------------------
+# ENTITIES — the nouns a question may resolve to
+# ---------------------------------------------------------------------------
+
+# Generic counting phrases. These identify an entity but say nothing about
+# WHICH measure of it is wanted, so they are down-weighted: in "how many cases
+# disposed", the discriminating word is "disposed", not "how many cases".
+# Without this, every question starting "how many cases" collapses onto
+# cases.registered.
+generic_openers:
+  - how many cases
+  - number of cases
+  - case count
+  - cases
+  - crime count
+  - show
+  - list
+  - ಎಷ್ಟು ಪ್ರಕರಣಗಳು
+  - ಪ್ರಕರಣಗಳ ಸಂಖ್ಯೆ
+  - ಪ್ರಕರಣಗಳು
+  - ತೋರಿಸಿ
+
+entities:
+
+  - name: case
+    table: fir
+    primary_key: id
+    display: fir_number
+    owner: "Crime Records Bureau"
+    # Resolved to when a question names the entity but no measure — "theft
+    # cases by district" is a count of cases, and refusing it would be pedantry.
+    default_metric: cases.registered
+    synonyms_en: [case, cases, fir, first information report, crime, crimes, matter]
+    synonyms_kn: [ಪ್ರಕರಣ, ಪ್ರಕರಣಗಳು, ಎಫ್ಐಆರ್, ಮೊದಲ ಮಾಹಿತಿ ವರದಿ, ಅಪರಾಧ, ಅಪರಾಧಗಳ, ಕಡತ]
+    synonyms_jargon: [cr, crime number, cc, case file, cd file]
+
+  - name: station
+    table: station
+    primary_key: id
+    display: name
+    owner: "Establishment Section"
+    synonyms_en: [station, police station, ps, thana, jurisdiction]
+    synonyms_kn: [ಠಾಣೆ, ಪೊಲೀಸ್ ಠಾಣೆ, ವ್ಯಾಪ್ತಿ]
+    synonyms_jargon: [ps, limits, station limits]
+
+  - name: officer
+    table: officer
+    primary_key: id
+    display: name
+    owner: "Establishment Section"
+    synonyms_en: [officer, investigating officer, io, policeman, staff]
+    synonyms_kn: [ಅಧಿಕಾರಿ, ತನಿಖಾಧಿಕಾರಿ, ಸಿಬ್ಬಂದಿ]
+    synonyms_jargon: [io, sho, ic, investigating officer]
+
+  - name: section
+    table: bns_section
+    primary_key: code
+    display: title
+    owner: "Legal Cell, DGP Office"
+    synonyms_en: [section, offence, charge, penal section, act]
+    synonyms_kn: [ಕಲಂ, ಅಪರಾಧ, ಆರೋಪ, ಸೆಕ್ಷನ್]
+    synonyms_jargon: [u/s, under section, sections applied]
+
+  - name: deadline
+    table: clock_instance
+    primary_key: id
+    display: rule_code
+    owner: "Legal Cell, DGP Office"
+    synonyms_en: [deadline, clock, timeline, statutory period, due date, limitation]
+    synonyms_kn: [ಗಡುವು, ಕಾಲಮಿತಿ, ನಿಗದಿತ ಅವಧಿ]
+    synonyms_jargon: [limitation, 60 day, 90 day, default bail date]
+
+  - name: artefact
+    table: evidence_artefact
+    primary_key: id
+    display: artefact_code
+    owner: "Crime Records Bureau"
+    synonyms_en: [evidence, artefact, document, record, exhibit, material]
+    synonyms_kn: [ಸಾಕ್ಷ್ಯ, ದಾಖಲೆ, ವಸ್ತು]
+    synonyms_jargon: [mo, material object, exhibit, annexure]
+
+  - name: link
+    table: fir_link
+    primary_key: id
+    display: basis
+    owner: "Crime Records Bureau"
+    synonyms_en: [link, connection, related case, similar case, association]
+    synonyms_kn: [ಸಂಪರ್ಕ, ಸಂಬಂಧಿತ ಪ್ರಕರಣ, ಹೋಲಿಕೆ]
+    synonyms_jargon: [linked crime, similar mo, connected case]
+
+# ---------------------------------------------------------------------------
+# DIMENSIONS — the slices a metric may be cut by
+# ---------------------------------------------------------------------------
+
+dimensions:
+
+  - name: station
+    sql: station.name
+    join: [fir_station]
+    synonyms_en: [station, by station, police station, thana, per station]
+    synonyms_kn: [ಠಾಣೆವಾರು, ಠಾಣೆ ಪ್ರಕಾರ]
+
+  - name: district
+    sql: station.district
+    join: [fir_station]
+    synonyms_en: [district, by district, per district]
+    synonyms_kn: [ಜಿಲ್ಲೆ, ಜಿಲ್ಲಾವಾರು]
+
+  - name: division
+    sql: station.division
+    join: [fir_station]
+    synonyms_en: [division, by division, range]
+    synonyms_kn: [ವಿಭಾಗ, ವಿಭಾಗವಾರು]
+
+  - name: offence_class
+    sql: bns_section.offence_class
+    join: [fir_section, section]
+    synonyms_en: [crime type, offence type, category, class, nature of offence]
+    synonyms_kn: [ಅಪರಾಧ ವಿಧ, ಪ್ರಕಾರ, ವರ್ಗ]
+    values:
+      body: [assault, hurt, murder, violence, ಹಲ್ಲೆ, ಕೊಲೆ]
+      property: [theft, burglary, robbery, ಕಳ್ಳತನ, ದರೋಡೆ]
+      women: [crimes against women, women, dowry, harassment, ಮಹಿಳೆ, ವರದಕ್ಷಿಣೆ, ಕಿರುಕುಳ]
+      sc_st: [atrocity, sc st, caste, ದೌರ್ಜನ್ಯ, ಜಾತಿ]
+      narcotics: [drugs, ndps, narcotics, ಮಾದಕ ವಸ್ತು]
+      economic: [fraud, cheating, financial, ವಂಚನೆ]
+      environment: [mining, encroachment, forest, sand, ಗಣಿಗಾರಿಕೆ, ಅತಿಕ್ರಮಣ]
+      public_order: [riot, assembly, ಗಲಭೆ]
+
+  - name: section_code
+    sql: fir_section.section_code
+    join: [fir_section]
+    synonyms_en: [section, under section, charged under]
+    synonyms_kn: [ಕಲಂ]
+
+  - name: case_status
+    sql: fir.status
+    join: []
+    synonyms_en: [status, stage, state of case, progress]
+    synonyms_kn: [ಸ್ಥಿತಿ, ಹಂತ]
+    values:
+      under_investigation: [pending, open, under investigation, ತನಿಖೆಯಲ್ಲಿ, ಬಾಕಿ]
+      chargesheeted: [chargesheeted, cs filed, ಆರೋಪಪಟ್ಟಿ]
+      trial: [trial, in court, ವಿಚಾರಣೆ]
+      disposed: [disposed, decided, ವಿಲೇವಾರಿ]
+      closed_b: [b report, closed, ಬಿ ವರದಿ]
+
+  - name: disposal_outcome
+    sql: fir.disposal_outcome
+    join: []
+    synonyms_en: [outcome, result, verdict, conviction, acquittal]
+    synonyms_kn: [ಫಲಿತಾಂಶ, ತೀರ್ಪು, ಶಿಕ್ಷೆ, ಖುಲಾಸೆ]
+
+  - name: clock_state
+    sql: clock_instance.state
+    join: [fir_clock]
+    synonyms_en: [deadline state, urgency, breach status]
+    synonyms_kn: [ಗಡುವಿನ ಸ್ಥಿತಿ]
+
+  - name: rule_code
+    sql: clock_rule.code
+    join: [fir_clock, clock_rule]
+    synonyms_en: [which deadline, deadline type, statutory provision]
+    synonyms_kn: [ಯಾವ ಗಡುವು]
+
+  - name: month
+    sql: "substr(fir.registered_at, 1, 7)"
+    join: []
+    synonyms_en: [month, by month, monthly, per month]
+    synonyms_kn: [ಮಾಸಿಕ, ತಿಂಗಳವಾರು]
+
+  - name: artefact_code
+    sql: evidence_artefact.artefact_code
+    join: [fir_artefact]
+    synonyms_en: [artefact, evidence type, document type]
+    synonyms_kn: [ಸಾಕ್ಷ್ಯ ಪ್ರಕಾರ]
+
+# ---------------------------------------------------------------------------
+# METRICS — the only things the system can answer with
+# ---------------------------------------------------------------------------
+
+metrics:
+
+  # --- volume ------------------------------------------------------------
+
+  - name: cases.registered
+    label: Cases registered
+    label_kn: ದಾಖಲಾದ ಪ್ರಕರಣಗಳು
+    owner: "Crime Records Bureau"
+    aggregation: count
+    sql: "COUNT(DISTINCT fir.id)"
+    base: fir
+    grain: case
+    dimensions: [station, district, division, offence_class, section_code, case_status, month]
+    synonyms_en: [how many cases, number of cases, cases registered, registered cases,
+      case count, firs registered, crime count, cases booked, crimes registered]
+    synonyms_kn: [ಎಷ್ಟು ಪ್ರಕರಣಗಳು, ಪ್ರಕರಣಗಳ ಸಂಖ್ಯೆ, ದಾಖಲಾದ ಪ್ರಕರಣ, ದಾಖಲಾದ ಪ್ರಕರಣಗಳು,
+      ಅಪರಾಧಗಳ ಸಂಖ್ಯೆ, ಪ್ರಕರಣಗಳು ದಾಖಲಾಗಿವೆ]
+    synonyms_jargon: [crime strength, registration, cases booked]
+    caveat: "Counts FIRs registered, not incidents. One incident may produce more than one FIR."
+
+  - name: cases.pending
+    label: Cases under investigation
+    label_kn: ತನಿಖೆಯಲ್ಲಿರುವ ಪ್ರಕರಣಗಳು
+    owner: "Crime Records Bureau"
+    aggregation: count
+    sql: "COUNT(DISTINCT fir.id)"
+    base: fir
+    filter: "fir.status = 'under_investigation'"
+    grain: case
+    dimensions: [station, district, division, offence_class, section_code, month]
+    synonyms_en: [pending cases, pending, open cases, under investigation, undetected,
+      cases not chargesheeted, cases pending]
+    synonyms_kn: [ಬಾಕಿ ಪ್ರಕರಣಗಳು, ಬಾಕಿ, ತನಿಖೆಯಲ್ಲಿರುವ, ಇತ್ಯರ್ಥವಾಗದ, ತನಿಖೆಯಲ್ಲಿರುವ ಪ್ರಕರಣಗಳು]
+    synonyms_jargon: [pending ui, ui cases, undetected]
+    caveat: "Pending means not yet chargesheeted. It does not mean inactive."
+
+  - name: cases.chargesheeted
+    label: Cases chargesheeted
+    label_kn: ಆರೋಪಪಟ್ಟಿ ಸಲ್ಲಿಸಿದ ಪ್ರಕರಣಗಳು
+    owner: "Crime Records Bureau"
+    aggregation: count
+    sql: "COUNT(DISTINCT fir.id)"
+    base: fir
+    filter: "fir.status IN ('chargesheeted','trial','disposed')"
+    grain: case
+    dimensions: [station, district, division, offence_class, month]
+    synonyms_en: [chargesheeted, chargesheeted cases, charge sheet filed, cs filed,
+      final report filed, cases chargesheeted]
+    synonyms_kn: [ಆರೋಪಪಟ್ಟಿ ಸಲ್ಲಿಕೆ, ಅಂತಿಮ ವರದಿ, ಆರೋಪಪಟ್ಟಿ ಸಲ್ಲಿಸಿದ, ಆರೋಪಪಟ್ಟಿ]
+    synonyms_jargon: [cs filed, final report, fr filed]
+    caveat: "Includes cases that have since moved to trial or disposal."
+
+  - name: cases.disposed
+    label: Cases disposed by court
+    label_kn: ನ್ಯಾಯಾಲಯದಿಂದ ವಿಲೇವಾರಿಯಾದ ಪ್ರಕರಣಗಳು
+    owner: "Prosecution Wing"
+    aggregation: count
+    sql: "COUNT(DISTINCT fir.id)"
+    base: fir
+    filter: "fir.status = 'disposed'"
+    grain: case
+    dimensions: [station, district, division, offence_class, disposal_outcome, month]
+    synonyms_en: [disposed, cases disposed, decided cases, court disposal, judgments,
+      disposal]
+    synonyms_kn: [ವಿಲೇವಾರಿ, ತೀರ್ಪಾದ ಪ್ರಕರಣ, ವಿಲೇವಾರಿಯಾಗಿವೆ, ವಿಲೇವಾರಿಯಾದ]
+    caveat: "Court disposal data lags registration by several months."
+
+  # --- outcome -----------------------------------------------------------
+
+  - name: cases.convicted
+    label: Convictions
+    label_kn: ಶಿಕ್ಷೆಯಾದ ಪ್ರಕರಣಗಳು
+    owner: "Prosecution Wing"
+    aggregation: count
+    sql: "COUNT(DISTINCT fir.id)"
+    base: fir
+    filter: "fir.disposal_outcome = 'convicted'"
+    grain: case
+    dimensions: [station, district, division, offence_class, month]
+    synonyms_en: [convictions, convicted, guilty verdicts]
+    synonyms_kn: [ಶಿಕ್ಷೆ, ಅಪರಾಧಿ ಎಂದು ಸಾಬೀತು]
+    caveat: "Conviction of at least one accused. Partial convictions count once."
+
+  - name: cases.acquitted
+    label: Acquittals
+    label_kn: ಖುಲಾಸೆಯಾದ ಪ್ರಕರಣಗಳು
+    owner: "Prosecution Wing"
+    aggregation: count
+    sql: "COUNT(DISTINCT fir.id)"
+    base: fir
+    filter: "fir.disposal_outcome = 'acquitted'"
+    grain: case
+    dimensions: [station, district, division, offence_class, month]
+    synonyms_en: [acquittals, acquitted, cases lost, dismissed]
+    synonyms_kn: [ಖುಲಾಸೆ, ಬಿಡುಗಡೆ]
+    caveat: "Acquittal at trial court. Appeals are not reflected."
+
+  - name: rate.conviction
+    label: Conviction rate
+    label_kn: ಶಿಕ್ಷೆ ಪ್ರಮಾಣ
+    owner: "Prosecution Wing"
+    aggregation: ratio
+    sql: "ROUND(100.0 * SUM(CASE WHEN fir.disposal_outcome='convicted' THEN 1 ELSE 0 END) / NULLIF(COUNT(DISTINCT fir.id),0), 2)"
+    base: fir
+    filter: "fir.status = 'disposed'"
+    grain: case
+    unit: percent
+    dimensions: [station, district, division, offence_class, month]
+    synonyms_en: [conviction rate, success rate, percentage convicted]
+    synonyms_kn: [ಶಿಕ್ಷೆ ಪ್ರಮಾಣ, ಶಿಕ್ಷೆಯ ದರ]
+    caveat: "Denominator is cases disposed, not cases registered. Karnataka's reported rate for crimes against women is under 10 percent."
+
+  - name: rate.acquittal
+    label: Acquittal rate
+    label_kn: ಖುಲಾಸೆ ಪ್ರಮಾಣ
+    owner: "Prosecution Wing"
+    aggregation: ratio
+    sql: "ROUND(100.0 * SUM(CASE WHEN fir.disposal_outcome='acquitted' THEN 1 ELSE 0 END) / NULLIF(COUNT(DISTINCT fir.id),0), 2)"
+    base: fir
+    filter: "fir.status = 'disposed'"
+    grain: case
+    unit: percent
+    dimensions: [station, district, division, offence_class, month]
+    synonyms_en: [acquittal rate, failure rate, percentage acquitted, how many lost]
+    synonyms_kn: [ಖುಲಾಸೆ ಪ್ರಮಾಣ, ಖುಲಾಸೆ ದರ]
+    caveat: "Denominator is cases disposed, not cases registered."
+
+  # --- E1 clocks ---------------------------------------------------------
+
+  - name: clocks.breached
+    label: Breached statutory deadlines
+    label_kn: ಉಲ್ಲಂಘನೆಯಾದ ಕಾಲಮಿತಿಗಳು
+    owner: "Legal Cell, DGP Office"
+    aggregation: count
+    sql: "COUNT(*)"
+    base: clock_instance
+    filter: "clock_instance.state = 'breached' AND clock_instance.satisfied_at IS NULL"
+    grain: deadline
+    dimensions: [station, district, division, offence_class, rule_code]
+    synonyms_en: [breached deadlines, missed deadlines, overdue, expired limitation, crossed 60 days, crossed 90 days]
+    synonyms_kn: [ಉಲ್ಲಂಘನೆಯಾದ ಗಡುವು, ಮೀರಿದ ಕಾಲಮಿತಿ]
+    synonyms_jargon: [limitation crossed, default bail risk, time barred]
+    caveat: "A breached chargesheet clock creates an absolute right to default bail under BNSS 187(2)."
+
+  - name: clocks.due_soon
+    label: Deadlines due within window
+    label_kn: ಸಮೀಪಿಸುತ್ತಿರುವ ಗಡುವುಗಳು
+    owner: "Legal Cell, DGP Office"
+    aggregation: count
+    sql: "COUNT(*)"
+    base: clock_instance
+    filter: "clock_instance.state IN ('urgent','watch') AND clock_instance.satisfied_at IS NULL"
+    grain: deadline
+    dimensions: [station, district, division, offence_class, rule_code, clock_state]
+    synonyms_en: [due soon, approaching deadline, upcoming, expiring, deadlines this week, nearing limitation]
+    synonyms_kn: [ಸಮೀಪಿಸುತ್ತಿರುವ ಗಡುವು, ಶೀಘ್ರದಲ್ಲಿ ಮುಗಿಯುವ]
+    synonyms_jargon: [limitation nearing, due for cs]
+    caveat: "Effective deadline accounts for court working days and the e-filing cutoff, so it may fall earlier than the statutory date."
+
+  - name: cases.at_risk
+    label: Cases with a live deadline inside 14 days
+    label_kn: ೧೪ ದಿನಗಳಲ್ಲಿ ಗಡುವಿರುವ ಪ್ರಕರಣಗಳು
+    owner: "Legal Cell, DGP Office"
+    aggregation: count
+    sql: "COUNT(DISTINCT clock_instance.fir_id)"
+    base: clock_instance
+    filter: "clock_instance.state IN ('urgent','watch') AND clock_instance.satisfied_at IS NULL"
+    grain: case
+    dimensions: [station, district, division, offence_class, rule_code]
+    synonyms_en: [cases at risk, at risk, urgent cases, cases needing attention,
+      priority cases, risk cases]
+    synonyms_kn: [ಅಪಾಯದಲ್ಲಿರುವ ಪ್ರಕರಣಗಳು, ತುರ್ತು ಪ್ರಕರಣಗಳು, ಅಪಾಯದ ಪ್ರಕರಣ, ಅಪಾಯದಲ್ಲಿರುವ]
+    caveat: "Risk here means proximity to a statutory deadline. It is a property of the case file, never of any person."
+
+  # --- E2 evidence -------------------------------------------------------
+
+  - name: evidence.gaps
+    label: Missing mandated artefacts
+    label_kn: ಕಾಣೆಯಾದ ಕಡ್ಡಾಯ ಸಾಕ್ಷ್ಯಗಳು
+    owner: "Crime Records Bureau"
+    aggregation: count
+    sql: "COUNT(*)"
+    base: evidence_gap
+    grain: artefact
+    dimensions: [station, district, division, offence_class, artefact_code]
+    synonyms_en: [missing evidence, evidence gaps, what is missing, incomplete file, pending documents]
+    synonyms_kn: [ಕಾಣೆಯಾದ ಸಾಕ್ಷ್ಯ, ಅಪೂರ್ಣ ಕಡತ, ಬಾಕಿ ದಾಖಲೆ]
+    synonyms_jargon: [file incomplete, mo not seized, fsl awaited]
+    caveat: "Lists artefacts a statute requires and the file does not contain. It is a work list, never a prediction of case outcome."
+
+  - name: cases.with_gaps
+    label: Cases with at least one missing artefact
+    label_kn: ಕನಿಷ್ಠ ಒಂದು ಸಾಕ್ಷ್ಯ ಕಾಣೆಯಾದ ಪ್ರಕರಣಗಳು
+    owner: "Crime Records Bureau"
+    aggregation: count
+    sql: "COUNT(DISTINCT evidence_gap.fir_id)"
+    base: evidence_gap
+    grain: case
+    dimensions: [station, district, division, offence_class, artefact_code]
+    synonyms_en: [cases with gaps, incomplete cases, files needing documents]
+    synonyms_kn: [ಅಪೂರ್ಣ ಪ್ರಕರಣಗಳು, ಅಪೂರ್ಣ ಪ್ರಕರಣ, ಅಪೂರ್ಣ]
+    caveat: "Cases are never ranked by gap count. Sort order is deadline proximity only."
+
+  - name: evidence.completeness
+    label: Artefact completeness
+    label_kn: ಸಾಕ್ಷ್ಯ ಪೂರ್ಣತೆ
+    owner: "Crime Records Bureau"
+    aggregation: ratio
+    sql: "ROUND(100.0 * SUM(present) / NULLIF(COUNT(*),0), 1)"
+    base: evidence_coverage
+    grain: artefact
+    unit: percent
+    dimensions: [station, district, division, offence_class, artefact_code]
+    synonyms_en: [completeness, evidence coverage, percentage complete, file completeness]
+    synonyms_kn: [ಪೂರ್ಣತೆ, ಸಾಕ್ಷ್ಯ ವ್ಯಾಪ್ತಿ]
+    caveat: "Measured against artefacts a statute mandates for the offence class. Read alongside station strength — under-resourced stations file less, they do not necessarily investigate worse."
+
+  # --- E3 linkage --------------------------------------------------------
+
+  - name: links.count
+    label: Linked case pairs
+    label_kn: ಸಂಬಂಧಿತ ಪ್ರಕರಣ ಜೋಡಿಗಳು
+    owner: "Crime Records Bureau"
+    aggregation: count
+    sql: "COUNT(*)"
+    base: fir_link
+    grain: link
+    dimensions: [station, district, offence_class]
+    synonyms_en: [linked cases, connected cases, similar cases, related crimes]
+    synonyms_kn: [ಸಂಬಂಧಿತ ಪ್ರಕರಣಗಳು, ಹೋಲುವ ಪ್ರಕರಣಗಳು]
+    synonyms_jargon: [same mo, linked crime, series]
+    caveat: "Links join cases to cases on shared modus operandi. They do not assert that the same person committed both."
+
+  # --- establishment -----------------------------------------------------
+
+  - name: station.vacancy_rate
+    label: Vacancy rate
+    label_kn: ಖಾಲಿ ಹುದ್ದೆ ಪ್ರಮಾಣ
+    owner: "Establishment Section"
+    aggregation: ratio
+    sql: "ROUND(100.0 * (SUM(station.sanctioned_strength) - SUM(station.actual_strength)) / NULLIF(SUM(station.sanctioned_strength),0), 1)"
+    base: station
+    grain: station
+    unit: percent
+    dimensions: [station, district, division]
+    synonyms_en: [vacancy, vacancies, staff shortage, manpower shortage, strength]
+    synonyms_kn: [ಖಾಲಿ ಹುದ್ದೆ, ಸಿಬ್ಬಂದಿ ಕೊರತೆ]
+    caveat: "Shown beside any evidence-gap figure so that under-resourcing is legible as a cause rather than read as neglect."
+
+  - name: workload.per_io
+    label: Cases per investigating officer
+    label_kn: ಪ್ರತಿ ತನಿಖಾಧಿಕಾರಿಗೆ ಪ್ರಕರಣಗಳು
+    owner: "Establishment Section"
+    aggregation: ratio
+    sql: "ROUND(1.0 * COUNT(DISTINCT fir.id) / NULLIF(COUNT(DISTINCT fir.io_officer_id),0), 1)"
+    base: fir
+    filter: "fir.status = 'under_investigation'"
+    grain: case
+    dimensions: [station, district, division]
+    synonyms_en: [workload, cases per officer, caseload, burden]
+    synonyms_kn: [ಕೆಲಸದ ಹೊರೆ, ಪ್ರತಿ ಅಧಿಕಾರಿಗೆ ಪ್ರಕರಣ]
+    caveat: "Counts open cases only, against officers currently carrying at least one."
+
+  # --- E4 geo ------------------------------------------------------------
+
+  - name: geo.observations
+    label: Satellite change observations
+    label_kn: ಉಪಗ್ರಹ ಬದಲಾವಣೆ ವೀಕ್ಷಣೆಗಳು
+    owner: "Revenue Liaison Cell"
+    aggregation: count
+    sql: "COUNT(*)"
+    base: satellite_observation
+    grain: case
+    dimensions: [district, offence_class]
+    synonyms_en: [satellite observations, change detection, encroachment detections, imagery]
+    synonyms_kn: [ಉಪಗ್ರಹ ವೀಕ್ಷಣೆ, ಬದಲಾವಣೆ ಪತ್ತೆ]
+    caveat: "Corroborative only. A satellite observation is a survey trigger, never evidence of who did what."
+
+# ---------------------------------------------------------------------------
+# JOINS — declared once, referenced by dimensions. The compiler emits only these.
+# ---------------------------------------------------------------------------
+
+joins:
+  fir_station:
+    sql: "JOIN station ON station.id = fir.station_id"
+    requires: [fir]
+  fir_section:
+    sql: "JOIN fir_section ON fir_section.fir_id = fir.id"
+    requires: [fir]
+  section:
+    sql: "JOIN bns_section ON bns_section.code = fir_section.section_code"
+    requires: [fir_section]
+  fir_clock:
+    sql: "JOIN clock_instance ON clock_instance.fir_id = fir.id"
+    requires: [fir]
+  clock_rule:
+    sql: "JOIN clock_rule ON clock_rule.id = clock_instance.rule_id"
+    requires: [fir_clock]
+  fir_artefact:
+    sql: "JOIN evidence_artefact ON evidence_artefact.fir_id = fir.id"
+    requires: [fir]
+  fir_officer:
+    sql: "JOIN officer ON officer.id = fir.io_officer_id"
+    requires: [fir]
+
+# ---------------------------------------------------------------------------
+# REFUSAL VOCABULARY — questions the system must decline, and why
+#
+# These are not error cases. Refusal is a first-class response type. Each
+# pattern carries the sentence the officer sees, in the product's voice:
+# direct, unapologetic, and offering the nearest answerable question.
+# ---------------------------------------------------------------------------
+
+refusals:
+
+  - code: PERSON_LEVEL_SCORING_REQUEST
+    patterns_en:
+      - "who is likely to"
+      - "most likely to commit"
+      - "risk score for"
+      - "how dangerous is"
+      - "predict who"
+      - "which person will"
+      - "rank the accused"
+      - "most dangerous"
+      - "likely to reoffend"
+      - "threat level of"
+    patterns_kn:
+      - "ಮಾಡುವ ಸಾಧ್ಯತೆ"
+      - "ಅಪಾಯಕಾರಿ ವ್ಯಕ್ತಿ"
+      - "ಅಪಾಯಕಾರಿ"
+      - "ಅಪಾಯದ ಅಂಕ"
+      - "ಪರಾರಿಯಾಗುವ ಸಾಧ್ಯತೆ"
+      - "ಯಾರು ಮತ್ತೆ ಅಪರಾಧ"
+      - "ಆರೋಪಿಗಳ ಅಪಾಯ"
+    message: >-
+      YELDA does not score people. It scores cases and areas. Person-level risk
+      prediction was the design that got Chicago's Strategic Subject List shut
+      down after 400,000 people, most never convicted, were assigned scores.
+      Ask about a case, a station, or an area instead.
+    nearest:
+      - "Cases at this station with a deadline inside 14 days"
+      - "Evidence gaps for this offence class"
+
+  - code: OUT_OF_JURISDICTION
+    patterns_en: ["kerala", "tamil nadu", "maharashtra", "national ", "all india",
+                  "andhra pradesh", "telangana"]
+    # Stems, not full forms: Kannada inflects, so "ತಮಿಳುನಾಡು" appears as
+    # "ತಮಿಳುನಾಡಿನ" in the genitive and a full-form match would miss it.
+    patterns_kn: ["ಕೇರಳ", "ತಮಿಳುನಾಡ", "ಮಹಾರಾಷ್ಟ್ರ", "ಅಖಿಲ ಭಾರತ", "ರಾಷ್ಟ್ರೀಯ",
+                  "ಆಂಧ್ರ", "ತೆಲಂಗಾಣ"]
+    message: >-
+      This deployment holds Karnataka records only. Try a Karnataka district or
+      station.
+    nearest: ["Cases registered by district"]
+
+  - code: UNRESOLVED_METRIC
+    message: >-
+      Couldn't resolve that to a governed measure. Try a station name, an FIR
+      number, or one of the measures below.
+    nearest: ["Cases registered", "Breached deadlines", "Missing mandated artefacts"]
+
+  - code: BELOW_CONFIDENCE_THRESHOLD
+    message: >-
+      Not confident enough in that reading to answer. Rephrasing with a station
+      name or a time window usually resolves it.
+    nearest: []
+
+  - code: ROW_CAP_EXCEEDED
+    message: >-
+      That would return more rows than the cap allows. Narrow it by station,
+      month, or offence class.
+    nearest: []

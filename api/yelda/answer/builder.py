@@ -1,0 +1,311 @@
+"""Answer-object builder.
+
+Assembles the only shape the API is allowed to return:
+
+    value + compiled query + row provenance + confidence + refusal path + caveat
+
+Multi-candidate generation with execution-feedback reranking happens here. The
+resolver returns up to four candidate readings of a question; each is compiled
+and executed, and a candidate that returns rows outranks one that resolves more
+confidently but returns nothing. That is cheap on SQLite and it converts a
+whole class of near-miss resolutions into correct answers.
+
+Refusal is a response type, not an exception.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+import unicodedata
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from typing import Any
+
+from ..dsl.compiler import CompiledQuery, Principal, compile_query
+from ..semantic.resolver import (
+    CONFIDENCE_FLOOR,
+    RefusalSignal,
+    Resolution,
+    refusal_by_code,
+    resolve,
+)
+
+SEMANTIC_VERSION = "2026.07.26-r3"
+
+# Provenance FIR sampling. Showing every FIR id behind a 4,000-row aggregate is
+# noise; showing none is unaccountable. Twenty is enough to spot-check.
+PROVENANCE_SAMPLE = 20
+
+
+@dataclass
+class AnswerObject:
+    answer_id: str
+    response_type: str
+    value: dict | None
+    compiled_query: dict | None
+    provenance: dict
+    confidence: dict
+    refusal: dict | None
+    caveat: str
+    audit_ref: str | None
+    response_hash: str
+    latency_ms: int
+    alternatives: list[dict] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _detect_language(text: str) -> str:
+    for ch in text:
+        if "ಀ" <= ch <= "೿":
+            return "kn"
+    return "en"
+
+
+def _answer_id(question: str, now: datetime) -> str:
+    raw = f"{question}|{now.isoformat()}".encode()
+    return "ans_" + hashlib.sha256(raw).hexdigest()[:20]
+
+
+def _hash_response(payload: dict) -> str:
+    canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                           separators=(",", ":"), default=str)
+    return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _confidence_tier(score: float) -> str:
+    if score >= 0.72:
+        return "high"
+    if score >= 0.5:
+        return "medium"
+    return "low"
+
+
+# ---------------------------------------------------------------------------
+# Execution
+# ---------------------------------------------------------------------------
+
+def _execute(conn, compiled: CompiledQuery) -> tuple[list[dict], str | None]:
+    try:
+        rows = [dict(r) for r in conn.execute(compiled.sql, compiled.params).fetchall()]
+        return rows, None
+    except Exception as exc:                              # noqa: BLE001
+        return [], f"{type(exc).__name__}: {exc}"
+
+
+def _provenance_firs(conn, compiled: CompiledQuery, principal: Principal) -> list[str]:
+    """FIR numbers behind the answer. Sampled, scoped, and never unbounded."""
+    if "fir" not in compiled.tables:
+        return []
+    scope_sql, scope_params = ("fir.station_id = ?", [principal.station_id])
+    if principal.scope == "district":
+        scope_sql, scope_params = (
+            "fir.station_id IN (SELECT id FROM station WHERE district = ?)",
+            [principal.district],
+        )
+    elif principal.scope == "division":
+        scope_sql, scope_params = (
+            "fir.station_id IN (SELECT id FROM station WHERE division = "
+            "(SELECT division FROM station WHERE id = ?))",
+            [principal.station_id],
+        )
+    sql = (
+        f"SELECT fir_number FROM fir WHERE {scope_sql} "
+        f"ORDER BY registered_at DESC LIMIT {PROVENANCE_SAMPLE}"
+    )
+    try:
+        return [r[0] for r in conn.execute(sql, scope_params).fetchall()]
+    except Exception:                                      # noqa: BLE001
+        return []
+
+
+def _rerank(results: list[tuple[Resolution, CompiledQuery, list[dict], str | None]]):
+    """Execution-feedback reranking.
+
+    A candidate that executed and returned rows beats one that resolved higher
+    but returned nothing. An error demotes a candidate below every clean one.
+    """
+    def key(item):
+        resolution, _compiled, rows, error = item
+        has_rows = 1 if rows and any(r.get("value") is not None for r in rows) else 0
+        clean = 0 if error else 1
+        return (clean, has_rows, resolution.score)
+
+    return sorted(results, key=key, reverse=True)
+
+
+# ---------------------------------------------------------------------------
+# Public entry point
+# ---------------------------------------------------------------------------
+
+def build_answer(
+    conn,
+    question: str,
+    principal: Principal,
+    stations: list[dict] | None = None,
+    now: datetime | None = None,
+) -> AnswerObject:
+    started = time.perf_counter()
+    now = now or datetime.now()
+    question = unicodedata.normalize("NFC", question.strip())
+    language = _detect_language(question)
+    aid = _answer_id(question, now)
+
+    candidates, refusal = resolve(question, stations=stations, now=now)
+
+    if refusal is not None:
+        return _refusal_answer(aid, refusal, now, started, language)
+
+    executed = []
+    for cand in candidates:
+        try:
+            compiled = compile_query(cand, principal)
+        except Exception as exc:                           # noqa: BLE001
+            executed.append((cand, None, [], f"compile: {exc}"))
+            continue
+        rows, error = _execute(conn, compiled)
+        executed.append((cand, compiled, rows, error))
+
+    executed = [e for e in executed if e[1] is not None]
+    if not executed:
+        return _refusal_answer(
+            aid, refusal_by_code("UNRESOLVED_METRIC"), now, started, language
+        )
+
+    ranked = _rerank(executed)
+    resolution, compiled, rows, error = ranked[0]
+
+    if error:
+        return _refusal_answer(
+            aid,
+            refusal_by_code("UNRESOLVED_METRIC", "The measure resolved but the query failed."),
+            now, started, language,
+        )
+
+    agreeing = sum(
+        1 for r, _c, rw, e in ranked
+        if not e and rw and rw[0].get("value") == (rows[0].get("value") if rows else None)
+    )
+    margin = resolution.score - (ranked[1][0].score if len(ranked) > 1 else 0.0)
+    score = min(0.97, resolution.score + 0.06 * (agreeing - 1) + (0.05 if rows else -0.22))
+    score = round(max(score, 0.05), 3)
+
+    if score < CONFIDENCE_FLOOR:
+        return _refusal_answer(
+            aid, refusal_by_code("BELOW_CONFIDENCE_THRESHOLD"), now, started, language
+        )
+
+    metric = resolution.metric
+    is_scalar = not compiled.group_by
+    value_payload: dict[str, Any]
+    if is_scalar:
+        raw = rows[0].get("value") if rows else None
+        value_payload = {
+            "kind": "scalar",
+            "unit": metric.get("unit", "count"),
+            "label": metric["label"],
+            "label_kn": metric["label_kn"],
+            "data": raw,
+            "row_count": 1 if rows else 0,
+            "row_cap_applied": False,
+        }
+    else:
+        value_payload = {
+            "kind": "table",
+            "unit": metric.get("unit", "count"),
+            "label": metric["label"],
+            "label_kn": metric["label_kn"],
+            "columns": compiled.group_by + ["value"],
+            "data": rows,
+            "row_count": len(rows),
+            "row_cap_applied": len(rows) >= compiled.row_cap,
+        }
+
+    fir_ids = _provenance_firs(conn, compiled, principal)
+    provenance = {
+        "fir_ids": fir_ids,
+        "fir_ids_truncated": len(fir_ids) >= PROVENANCE_SAMPLE,
+        "tables_touched": compiled.tables,
+        "rows_touched": len(rows),
+        "as_of": now.replace(microsecond=0).isoformat(),
+        "data_source": "synthetic",
+        "semantic_version": SEMANTIC_VERSION,
+        "metric_owner": metric["owner"],
+    }
+
+    compiled_payload = {
+        "dsl": compiled.dsl,
+        "sql_shape": compiled.sql_shape.strip(),
+        "param_count": len(compiled.params),
+        "metrics_used": [compiled.metric_name],
+        "row_cap": compiled.row_cap,
+        "rls_applied": compiled.rls_applied,
+        "semantic_version": SEMANTIC_VERSION,
+    }
+
+    body = {
+        "value": value_payload,
+        "compiled_query": compiled_payload,
+        "provenance": provenance,
+    }
+
+    return AnswerObject(
+        answer_id=aid,
+        response_type="VALUE",
+        value=value_payload,
+        compiled_query=compiled_payload,
+        provenance=provenance,
+        confidence={
+            "score": score,
+            "tier": _confidence_tier(score),
+            "basis": (
+                f"intent_margin={margin:.2f}; candidates_agreeing={agreeing}/{len(ranked)}; "
+                f"execution_ok=true; rows={len(rows)}"
+            ),
+        },
+        refusal=None,
+        caveat=metric.get("caveat", f"As of {now.date().isoformat()}."),
+        audit_ref=None,
+        response_hash=_hash_response(body),
+        latency_ms=int((time.perf_counter() - started) * 1000),
+        alternatives=[
+            {"metric": r.metric_name, "label": r.metric["label"], "score": r.score}
+            for r, _c, _rw, e in ranked[1:4] if not e
+        ],
+    )
+
+
+def _refusal_answer(
+    aid: str, signal: RefusalSignal, now: datetime, started: float, language: str
+) -> AnswerObject:
+    payload = {"refusal": signal.code, "answer_id": aid}
+    return AnswerObject(
+        answer_id=aid,
+        response_type="REFUSAL",
+        value=None,
+        compiled_query=None,
+        provenance={
+            "fir_ids": [],
+            "fir_ids_truncated": False,
+            "tables_touched": [],
+            "rows_touched": 0,
+            "as_of": now.replace(microsecond=0).isoformat(),
+            "data_source": "synthetic",
+            "semantic_version": SEMANTIC_VERSION,
+            "metric_owner": None,
+        },
+        confidence={"score": 0.0, "tier": "low", "basis": f"refused: {signal.code}"},
+        refusal={
+            "reason_code": signal.code,
+            "explanation": signal.message,
+            "matched_phrase": signal.matched_phrase,
+            "nearest_answerable": signal.nearest,
+        },
+        caveat="No data was read. This question was declined before any query ran.",
+        audit_ref=None,
+        response_hash=_hash_response(payload),
+        latency_ms=int((time.perf_counter() - started) * 1000),
+    )

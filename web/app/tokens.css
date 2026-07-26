@@ -1,0 +1,368 @@
+/* ==========================================================================
+   YELDA — design tokens
+   Semantic names only. A raw hex inside a component is a bug.
+   Reasoning for every value lives in DESIGN.md.
+   ========================================================================== */
+
+:root {
+  /* --- surfaces: warm near-black, derived from paper in bad light --------- */
+  --surface-sunk:      #080807;
+  --surface-base:      #0C0B0A;
+  --surface-raised:    #141210;
+  --surface-overlay:   #1C1917;
+  --surface-hover:     rgba(255, 252, 245, 0.035);
+  --surface-active:    rgba(255, 252, 245, 0.06);
+  --surface-selected:  rgba(200, 162, 80, 0.10);
+
+  /* --- rules: the ledger vernacular -------------------------------------- */
+  --rule-hairline:     #1A1816;
+  --rule-subtle:       #24211E;
+  --rule-strong:       #34302B;
+  --rule-margin:       #2A2621;
+
+  /* --- text -------------------------------------------------------------- */
+  --text-primary:      #EDE9E3;
+  --text-secondary:    #A39B90;
+  --text-tertiary:     #878079;
+  --text-inverse:      #0C0B0A;
+
+  /* --- accent: brass, interactive only ----------------------------------- */
+  --accent:            #C8A250;
+  --accent-hover:      #DDB765;
+  --accent-press:      #A8863C;
+  --accent-wash:       rgba(200, 162, 80, 0.12);
+
+  /* --- status: semantic only, never decorative --------------------------- */
+  --clock-clear:       #77857C;   /* sage — safe must recede */
+  --clock-watch:       #C98A2E;
+  --clock-urgent:      #FF8A6B;
+  --clock-breached:    #E29BEF;   /* different hue, not "more red" */
+  --clock-satisfied:   #77857C;
+
+  --evidence-present:  #77857C;
+  --evidence-missing:  #FF8A6B;
+  --evidence-na:       #878079;
+
+  --provenance-verified: #5AA9C9;
+
+  /* --- machine annotation: deliberately colourless ----------------------- */
+  --instrument-line:   rgba(237, 233, 227, 0.62);
+  --instrument-fill:   rgba(237, 233, 227, 0.06);
+
+  /* --- geospatial change: one hue, direction by pattern ------------------ */
+  --geo-change:        #6C8EF5;
+
+  /* --- redaction: OPAQUE. never blur, never pixelate --------------------- */
+  --redact:            #4A443C;
+
+  /* --- geometry: ledger is near-square ----------------------------------- */
+  --radius-chip:   2px;
+  --radius-button: 4px;
+  --radius-panel:  6px;
+
+  /* --- 8pt scale on a 4px baseline grid ---------------------------------- */
+  --space-1: 4px;   --space-2: 8px;   --space-3: 12px;  --space-4: 16px;
+  --space-6: 24px;  --space-8: 32px;  --space-12: 48px; --space-16: 64px;
+
+  /* --- type -------------------------------------------------------------- */
+  --font-ui: "Inter", "Inter Variable", -apple-system, BlinkMacSystemFont,
+             "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", "SF Mono", ui-monospace, "Menlo", monospace;
+  --font-kn: "Noto Sans Kannada", "Tunga", var(--font-ui);
+
+  --text-11: 11px; --text-12: 12px; --text-13: 13px; --text-14: 14px;
+  --text-16: 16px; --text-20: 20px; --text-28: 28px; --text-40: 40px;
+
+  --leading-body: 1.45;
+  --leading-display: 1.2;
+  --leading-ledger: 1.0;
+
+  /* --- motion: 120 micro / 200 panel / 320 route. nothing slower --------- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-micro: 120ms;
+  --dur-panel: 200ms;
+  --dur-route: 320ms;
+
+  /* --- layout ------------------------------------------------------------ */
+  --sidebar-w: 260px;
+  --sidebar-collapsed-w: 56px;
+  --row-comfortable: 40px;
+  --row-compact: 34px;
+  --row-dense: 28px;
+  --row-h: var(--row-comfortable);
+}
+
+/* --- density modes, persisted ------------------------------------------- */
+:root[data-density="compact"] { --row-h: var(--row-compact); }
+:root[data-density="dense"]   { --row-h: var(--row-dense); }
+
+/* ==========================================================================
+   STAGE MODE  ?stage=1
+   Near-black turns to mud on hackathon projectors. One keystroke and this is
+   the only legible demo in the room.
+   ========================================================================== */
+:root[data-stage="1"] {
+  --surface-sunk:   #131211;
+  --surface-base:   #1A1817;
+  --surface-raised: #232019;
+  --surface-overlay:#2B2721;
+
+  --rule-hairline:  #302C27;
+  --rule-subtle:    #3A352F;
+  --rule-strong:    #4A443C;
+  --rule-margin:    #423C34;
+
+  --text-primary:   #F6F3EE;
+  --text-secondary: #BCB3A6;
+  --text-tertiary:  #9C9489;
+
+  --accent:         #E0B75F;
+  --clock-watch:    #DDA044;
+  --clock-urgent:   #FF9E80;
+  --clock-breached: #ECB0F5;
+  --clock-clear:    #909C93;
+
+  --text-13: 15px;
+  --text-12: 14px;
+  --text-11: 12px;
+  --hairline-w: 1.5px;
+}
+
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--surface-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-13);
+  line-height: var(--leading-body);
+  font-optical-sizing: auto;
+  letter-spacing: 0;
+}
+
+/* Every number is tabular. Widths must never shift between renders. */
+.mono, code, kbd, samp {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" 1;
+}
+
+.kn { font-family: var(--font-kn); font-size: 1.06em; }
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-weight: 560;
+  line-height: var(--leading-display);
+  letter-spacing: -0.011em;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); }
+
+::selection { background: var(--accent-wash); color: var(--text-primary); }
+
+/* --- scrollbars ---------------------------------------------------------- */
+* { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border-radius: var(--radius-chip);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+
+/* --- focus: always visible. outline:none without a replacement is a bug --- */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-chip);
+}
+
+/* ==========================================================================
+   GRAIN
+   2.5% tiled noise, overlay blend, viewport-fixed. Kills banding across large
+   dark fields — the actual difference between "dark theme" and "premium dark".
+   ========================================================================== */
+.grain {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.025;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-grain="off"] .grain { display: none; }
+
+/* ==========================================================================
+   PRIMITIVES
+   ========================================================================== */
+
+/* --- DOCKET TREATMENT ---------------------------------------------------
+   The FIR-form voice. Does more identity work than a logo would.
+   FIR numbers, section citations, officer IDs, agent signatures, hashes.     */
+.docket {
+  font-family: var(--font-data);
+  font-size: var(--text-11);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+  border-bottom: 1px solid var(--rule-subtle);
+  padding-bottom: 1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.docket--plain { border-bottom: none; padding-bottom: 0; }
+.docket--bright { color: var(--text-secondary); }
+
+/* --- ENDORSEMENT STAMP --------------------------------------------------
+   The state chip as rubber-stamp endorsement. Rotated 1.5deg — the single
+   intentional imperfection in a rigid grid, and the thing people remember.   */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-chip);
+  font-family: var(--font-data);
+  font-size: var(--text-11);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  transform: rotate(-1.5deg);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.05);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  white-space: nowrap;
+}
+.stamp--flat { transform: none; }
+
+/* --- PANEL: elevation from light, not shadow ----------------------------- */
+.panel {
+  background: var(--surface-raised);
+  border: 1px solid var(--rule-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.04);
+}
+.well {
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule-hairline);
+  border-radius: var(--radius-button);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* --- LEDGER ROW: every row sits on a hairline rule ----------------------- */
+.ledger { display: flex; flex-direction: column; }
+.ledger-row {
+  display: grid;
+  align-items: center;
+  min-height: var(--row-h);
+  border-bottom: var(--hairline-w, 1px) solid var(--rule-hairline);
+  line-height: var(--leading-ledger);
+  transition: background var(--dur-micro) var(--ease);
+}
+.ledger-row:hover { background: var(--surface-hover); }
+.ledger-row[data-selected="true"] { background: var(--surface-selected); }
+.ledger-row--struck { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* --- BUTTON -------------------------------------------------------------- */
+.btn {
+  font-family: var(--font-ui);
+  font-size: var(--text-12);
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--rule-subtle);
+  border-radius: var(--radius-button);
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: color var(--dur-micro) var(--ease),
+              border-color var(--dur-micro) var(--ease),
+              background var(--dur-micro) var(--ease);
+}
+.btn:hover { color: var(--text-primary); border-color: var(--rule-strong); }
+.btn:active { background: var(--surface-active); }
+.btn[data-active="true"] {
+  color: var(--accent); border-color: var(--accent); background: var(--accent-wash);
+}
+.btn:disabled { color: var(--text-tertiary); cursor: not-allowed; opacity: 0.55; }
+
+.btn--primary {
+  color: var(--text-inverse); background: var(--accent); border-color: var(--accent);
+  font-weight: 560;
+}
+.btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--text-inverse); }
+.btn--primary:active { background: var(--accent-press); }
+
+/* --- INPUT --------------------------------------------------------------- */
+.input {
+  width: 100%;
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule-subtle);
+  border-radius: var(--radius-button);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-13);
+  padding: 9px 12px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: border-color var(--dur-micro) var(--ease);
+}
+.input::placeholder { color: var(--text-tertiary); }
+.input:focus { border-color: var(--accent); }
+
+/* ==========================================================================
+   STATUS — colour + glyph + label + position. four channels, always.
+   ========================================================================== */
+[data-state="clear"],     [data-state="satisfied"] { color: var(--clock-clear); }
+[data-state="watch"]     { color: var(--clock-watch); }
+[data-state="urgent"]    { color: var(--clock-urgent); }
+[data-state="breached"]  { color: var(--clock-breached); }
+[data-state="present"]   { color: var(--evidence-present); }
+[data-state="missing"]   { color: var(--evidence-missing); }
+[data-state="na"], [data-state="pending_notification"] { color: var(--evidence-na); }
+
+/* ==========================================================================
+   MOTION — one orchestrated moment in the entire product.
+   ========================================================================== */
+@keyframes mark-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes row-in {
+  from { opacity: 0; max-height: 0; }
+  to   { opacity: 1; max-height: 200px; }
+}
+
+.horizon-mark { animation: mark-in var(--dur-route) var(--ease) both; }
+.agent-row    { animation: row-in var(--dur-panel) var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ==========================================================================
+   UTILITIES
+   ========================================================================== */
+.muted  { color: var(--text-secondary); }
+.dim    { color: var(--text-tertiary); }
+.tnum   { font-variant-numeric: tabular-nums; }
+.scroll-x { overflow-x: auto; overscroll-behavior-x: contain; }
+.hairline-t { border-top: 1px solid var(--rule-hairline); }
+.hairline-b { border-bottom: 1px solid var(--rule-hairline); }
+.hairline-r { border-right: 1px solid var(--rule-margin); }

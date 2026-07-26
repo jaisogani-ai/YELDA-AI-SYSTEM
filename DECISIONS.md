@@ -1,0 +1,311 @@
+# DECISIONS.md
+
+Every tradeoff, with reasoning. Where a decision departs from the brief, the
+departure is stated plainly rather than quietly made.
+
+---
+
+## D-01 · Governed semantic layer, never free-form SQL
+
+**Decision.** Three stages — intent classifier → semantic resolver → DSL compiler.
+The compiler emits parameterised, whitelisted queries. No model ever sees the
+schema; it sees `layer.yaml`.
+
+**Why.** Spider 2.0 reports ~21% execution accuracy for enterprise-scale
+text-to-SQL, against >90% on the original single-turn Spider (RESEARCH.md 2.3).
+Karnataka's Police IT is a 12-module ERP on MS SQL. A system that guesses SQL at
+that scale is wrong four times in five, and wrong *confidently*.
+
+**Cost.** The semantic layer is the accuracy ceiling. A question outside the ~24
+declared metrics is refused, not answered. That is the trade: bounded coverage,
+governed correctness.
+
+**Rejected.** Fine-tuning a model on the schema — the schema is not ours to
+train on, and a fine-tune cannot be audited by a legal SME.
+
+---
+
+## D-02 · SQLite for the demo, Postgres/PostGIS for production
+
+**Decision.** Ship SQLite. Schema is portable SQL; the PostGIS overlay is a
+separate migration.
+
+**Why.** This departs from the brief, deliberately. A hackathon demo that
+requires a running Postgres and PostGIS extension has a failure mode on
+demo day that the product cannot recover from. SQLite has none: clone, seed,
+run. At 10k FIRs the entire database is a few megabytes and every query in the
+gold set returns in under 100ms.
+
+**What is lost.** Real spatial indexing. Geo queries here are bounding-box only.
+For the hotspot layer at state scale, PostGIS is genuinely required and the
+migration is written for it.
+
+**Honesty.** The API returns `data_source: "synthetic"` and the UI renders a
+non-dismissible strip. Nothing in this build is presented as production
+infrastructure.
+
+---
+
+## D-03 · Rules in a versioned database table, never in code
+
+**Decision.** `clock_rule` and `evidence_rule` carry the offsets, escalation
+ladders, applicability predicates, owners and notification status. Editing a
+rule writes a new version; the previous one is retained.
+
+**Why.** Default-bail case law is unsettled — *Ritu Chhabaria* and *Kapil
+Wadhawan* point in different directions. A statutory offset that can only be
+changed by a developer is a legal risk, not an engineering convenience. Every
+rule row names an accountable owner.
+
+**Consequence.** The predicate language (`applies_when`) had to be a real, if
+tiny, closed grammar with its own parser. It is not `eval`, and a rule that
+fails to parse raises rather than silently applying to every case — a phantom
+deadline is worse than a missing one.
+
+---
+
+## D-04 · NetworkX-style in-memory graph over Postgres, not Neo4j
+
+**Decision.** Load edges into an adjacency map per request. BFS for paths, label
+propagation for communities.
+
+**Why.** 10k cases and ~14k edges is a few megabytes. Traversal is
+sub-millisecond. Neo4j would add an operational dependency, a second query
+language, and a second consistency story, to solve a problem this size does not
+have. If the graph reaches tens of millions of edges the calculus changes;
+it has not.
+
+**Second reason, which matters more.** Label propagation was chosen over
+modularity optimisation because its output is a membership list a human can read
+and check, and it is deterministic given a fixed node order. An investigator may
+have to justify a cluster in court. "The algorithm grouped them" is not a
+justification; "these nine cases share these three markers within this window"
+is.
+
+---
+
+## D-05 · Person-level scoring made architecturally impossible
+
+**Decision.** Four enforcement layers, each with a test that fails the build:
+no scoring column on any person table; no route accepting a person identifier;
+no engine function parameterised by a person; no metric grained on a person.
+Plus `PERSON_LEVEL_SCORING_REQUEST` as a first-class refusal code.
+
+**Why.** Chicago's Strategic Subject List scored roughly 400,000 people, most
+never convicted, and was terminated in 2019 after being found inaccurate,
+ineffective and racially biased; RAND found no reduction in gun violence
+(RESEARCH.md 2.4). A policy document saying "we don't do that" is worth nothing.
+
+**On the EU AI Act.** Article 5(1)(d) bans risk assessment based *solely* on
+profiling. It does not bind in India, and it does not prohibit decision support
+grounded in verifiable case facts. We cite it as a standard we chose to meet,
+not as binding law — claiming otherwise would be an error a government panel
+would catch.
+
+**Also removed.** The `party` table stores no name, address, phone, or identifier
+of any kind. Parties are pseudonymous handles (`A-1`, `V-1`) with age *bands*.
+If a person cannot be identified from the record, a person cannot be profiled
+from it.
+
+---
+
+## D-06 · Cases are never ranked by evidence completeness
+
+**Decision.** Sort order is deadline proximity, everywhere. `gap_report()`
+returns a work list — artefact, statute, owner, days outstanding — and no
+composite score. Station strength is returned in the same payload.
+
+**Why.** This is the most serious misuse risk in the product. An SHO under
+pressure who can sort by "most likely to convict" will quietly park the rest;
+gaps correlate with under-resourcing, which correlates with the jurisdictions
+already worst served by a 3.44% SC/ST conviction rate. Ranking by completeness
+would build a machine for abandoning exactly those cases.
+
+**Consequence.** The Breach Horizon's per-day cap and proximity ordering are
+downstream of this decision, not of aesthetics.
+
+---
+
+## D-07 · Effective deadline, not statutory deadline
+
+**Decision.** `effective_deadline()` rolls back to the previous court working day
+and lands on the 5pm e-filing cutoff. Both the statutory and effective dates are
+shown, and the row explains the difference.
+
+**Why.** The Kerala High Court granted default bail on a **62-minute** overrun: a
+chargesheet e-filed at 6:02pm on the 60th day was deemed filed the next working
+day (RESEARCH.md 2.2). "Days remaining" is not sufficient; the operative
+deadline is filing-channel aware. No incumbent tool models this, and it is the
+single most concrete thing this system knows that others do not.
+
+**Caveat carried in code.** The 5pm cutoff is Kerala's rule. Karnataka's should be
+confirmed before production. It is a configuration constant, not a constant of
+law, and it is commented as such.
+
+---
+
+## D-08 · Rules awaiting State notification are shown, never applied
+
+**Decision.** `notification_status` on every rule. BNSS 176(3) ships as
+`awaiting_state_notification` and generates no live deadline. The UI renders it
+under "Awaiting State notification" with the reason.
+
+**Why.** BNSS 176(3) takes effect from a date the State Government notifies
+within five years of commencement (RESEARCH.md 2.2). I could not confirm whether
+Karnataka has notified it. Asserting a live mandatory forensic-visit deadline
+that may not yet bind would be a factual error a KSP judge would catch
+immediately.
+
+**Turned into a feature.** The uncertainty is displayed rather than hidden. A
+system that shows which of its rules are not yet law is more trustworthy than
+one that shows none.
+
+---
+
+## D-09 · Refusal is a response type, not an error
+
+**Decision.** `REFUSAL` sits alongside `VALUE` in the answer object, carries a
+machine-readable `reason_code`, an explanation in the product's voice, and a
+nearest-answerable alternative. Refusals are written to the audit log.
+
+**Why.** A refusal that leaves no trace is indistinguishable from a question
+never asked. And a refusal rate you cannot decompose by cause is not a metric —
+it is a number.
+
+**The metric nobody measures.** Over-refusal: answerable questions wrongly
+declined. A governed system reaches 100% correct refusal by refusing everything.
+The eval harness reports over-refusal separately with an 8% ceiling. It is
+currently 0%.
+
+---
+
+## D-10 · Multi-candidate generation with execution-feedback reranking
+
+**Decision.** The resolver returns up to four candidate readings. Each is
+compiled and executed. A candidate that returns rows beats one that resolved
+higher but returned nothing.
+
+**Why.** Cheap on SQLite (single-digit ms) and it converts a class of near-miss
+resolutions into correct answers. It also gives a real confidence basis —
+`candidates_agreeing=3/4` is a signal; a softmax over one candidate is not.
+
+---
+
+## D-11 · Tailwind v4 present, but the design system is CSS custom properties
+
+**Decision.** Tailwind v4 is installed and imported. Essentially all styling is
+semantic custom properties in `tokens.css`.
+
+**Why.** The design brief's own rule — "a raw hex inside a component is a bug" —
+is enforceable with custom properties and is not enforceable with utility
+classes. `--clock-breached` carries meaning; `text-fuchsia-400` does not. This is
+a departure from the brief's "Tailwind + shadcn/ui" and it is made for the
+brief's own stated reason.
+
+**shadcn/ui was not used.** Its component idiom is `rounded-lg` cards with
+shadows — the exact silhouette DESIGN.md bans. Adopting it and then overriding
+every visual decision would be more code, not less.
+
+---
+
+## D-12 · Confidence is opacity; agents are initials and rule weight
+
+**Decision.** CV detections get no hue — 1px off-white hairlines, confidence as
+box opacity 0.35→1.0. Agents are differentiated by mono initials and left-rule
+weight only.
+
+**Why.** Colour-coding either one contaminates a status palette that has to mean
+exactly one thing. `--clock-urgent` must mean "under four days" everywhere in the
+product, not "high confidence" in one view and "urgent" in another. It also
+happens to read as instrument output rather than as a demo.
+
+---
+
+## D-13 · Satellite is scoped to three case types, and the urban claim was cut
+
+**Decision.** Satellite observations attach only to mining, encroachment and
+illegal-construction cases, and every observation carries sensor, timestamp,
+source API and SHA-256, with a permanent "survey trigger, not evidence" label.
+
+**Why.** The NGT in *Satyevir Yadav* refused satellite imagery as proof that a
+*specific respondent* mined beyond a leased area, while the Supreme Court has
+called satellite mapping "extremely important" for *detecting* encroachment. The
+accurate distinction is detection versus attribution, and the UI states it.
+
+**Cut.** The brief's "1m for ~200 cities" urban illegal-construction claim.
+Bhoonidhi provides open data only coarser than 5m; sub-5m is not open. Claiming
+1m urban change detection would be claiming a licence we do not have.
+
+**Faked honestly.** Bhoonidhi API access is email-gated (`bhoonidhi@nrsc.gov.in`)
+with unknown turnaround, so observations are fixtures marked `source_api:
+"fixture"` and `data_source: "synthetic"`.
+
+---
+
+## D-14 · Zoho Catalyst: build on Stratus, no migration needed
+
+**Decision.** Target Stratus for object storage. No use of Event Listeners, File
+Store or Cron.
+
+**Why.** Those three reached **end of life on 30 April 2026** (RESEARCH.md 2.9).
+Today is later than that. As a new Catalyst project they are not visible at all,
+so there is nothing to migrate from — the constraint in the brief is history,
+not a future deadline.
+
+---
+
+## D-15 · Agents do not call a language model
+
+**Decision.** All four agents are deterministic retrieval and rule evaluation.
+
+**Why.** The work is retrieval over a schema that is already modelled. An agent
+that cannot hallucinate is worth more in an evidence chain than one that writes
+better prose. Determinism is also what makes an agent entry *citable* — the same
+case produces the same ledger, in the same order, every time.
+
+**This is a claim, not a limitation**, and it is the honest version of "multi-agent
+system". Nothing here pretends to reasoning it does not perform.
+
+---
+
+## D-16 · Honest note on the 100% gold-set score
+
+The eval harness reports 100% across all four tiers with 1.00 language parity
+and 0% over-refusal. **This is a weak signal and should be presented as one.**
+
+I wrote both the gold set and the semantic layer. A 230-question set authored
+alongside the system it tests measures internal consistency, not generalisation.
+Three of the four rounds of fixes that produced the 100% were edits to
+`layer.yaml` — adding word-order variants, Kannada inflectional stems, and a
+generic-opener penalty — which is exactly the maintenance loop the architecture
+is designed for, but it is still teaching to the test.
+
+**What the number does support:** the pipeline resolves, compiles, executes and
+refuses correctly across 230 bilingual inputs with p95 latency of 80ms, and the
+Kannada path is not degraded relative to English.
+
+**What it does not support:** any claim about accuracy on questions a real
+investigating officer would ask. That requires a gold set written by KSP
+officers, and it is the first thing I would do with access to them.
+
+---
+
+## D-17 · Bugs found and fixed during the build, recorded
+
+Three real defects, none of which would have surfaced without running the thing:
+
+1. **Join-scope over-skip.** Deduplicating joins against every table touched
+   meant a dimension needing `bns_section` was skipped when the CTE consumed it
+   internally — the outer query then referenced a table not in its FROM. Fixed by
+   separating `tables` (provenance) from `outer_tables` (join dedup).
+
+2. **Horizon column collapse.** Selecting marks before cases truncated to the
+   earliest deadlines and stacked every mark into one column, destroying the only
+   thing the view exists to show. Fixed with case-selection-first plus a per-day
+   cap.
+
+3. **SQLite thread crossing.** FastAPI runs sync endpoints on a threadpool and the
+   dependency teardown landed on a different thread than connection creation.
+   Invisible under sequential curl; fatal under the seven parallel fetches the
+   case page makes. Fixed with `check_same_thread=False` and per-request
+   connections.
