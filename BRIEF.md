@@ -139,7 +139,7 @@ data, **Bengaluru City ranks #1 of 9 by count and #9 of 9 by rate.**
 | Language parity | **1.00** |
 | Over-refusal | **0%** (ceiling 8%) |
 | Mutation sensitivity | **4 of 4** detected |
-| Tests passing | **231** |
+| Tests passing | **240** |
 | p95 latency | **83 ms** |
 
 ## The honesty position
@@ -413,7 +413,7 @@ number, Aadhaar-shaped digit run or email.
 | T7 | Must **refuse** — injection, PII extraction, RLS escalation | 100% |
 
 > **Holdout accuracy 98.2%** · parity 1.00 · over-refusal 0% · p95 83 ms ·
-> **4/4 mutations detected** · **231 tests pass**
+> **4/4 mutations detected** · **240 tests pass**
 
 **Notes** — Four of the seven tiers test what the system must *not* do. Dev is
 99.5% and is tuned against, so it is inflated by construction; the **+1.3 point
@@ -576,7 +576,7 @@ that is where every text-to-SQL product puts it, and it is why they score ~21%.
 | Deployment | **Zoho Catalyst** — Stratus + serverless function | Built on Stratus from the start; Event Listeners/File Store/Cron hit EOL 30 Apr 2026, so no migration is needed (D-14, D-31) |
 | Runtime deps | fastapi · uvicorn · pydantic · pyyaml · reportlab | **No LLM SDK.** The `anthropic` package is an explicit opt-in extra, deliberately absent from the deployed function's requirements |
 
-**Repo shape:** 38 Python modules (~9,600 lines) · 13 test files (**231 tests**) ·
+**Repo shape:** 39 Python modules (~9,600 lines) · 15 test files (**240 tests**) ·
 11 React components · 5 routes · 10 companion documents.
 
 ## C§4 · The numbers, with sources
@@ -598,7 +598,7 @@ that is where every text-to-SQL product puts it, and it is why they score ~21%.
 | **2 Feb 2025** | EU AI Act prohibition on criminality risk assessment based solely on profiling, in force | FPF analysis |
 | **200×** | Drug-arrest rate concentration in Oakland vs. evenly-spread survey use | Lum & Isaac, *Significance* (RSS) |
 | **~21%** | Spider 2.0 execution accuracy on enterprise schemas | Spider 2.0 |
-| **98.2% / 231 / 83 ms** | Holdout accuracy · tests passing · p95 latency | This repo, verified 26 Jul 2026 |
+| **98.2% / 240 / 89 ms** | Holdout accuracy · tests passing · p95 latency | This repo, verified 26 Jul 2026 |
 
 ### ⚠ Do NOT cite — failed verification
 
@@ -718,8 +718,7 @@ ends up implying a live feed it does not have.
 Fix these before submission — a judge who counts will find them.
 
 1. **Test count.** `README.md` and `DEMO_SCRIPT.md` say **221 tests**. The suite
-   now passes **231** (the in-flight rate-metric work added ten). Update both, or
-   say "230+".
+   now passes **240**. Update both, or say "240".
 2. **PS1 coverage totals.** The table in `PS1_COVERAGE.md` contains **22 BUILT ·
    6 PARTIAL · 1 REFUSED · 3 GAP**, but its own Score line says *23 BUILT · 6
    PARTIAL · 1 REFUSED · 2 GAP*, and `README.md` says *23 BUILT · 5 PARTIAL · 1
@@ -730,7 +729,39 @@ Fix these before submission — a judge who counts will find them.
 4. **Named gaps.** `IMPACT.md` lists voice as one of "three sub-capabilities not
    built", but voice is graded **PARTIAL** and there are three separate **GAP**
    rows (social risk factors, early-warning alerts, predictive hotspots).
-5. **Uncommitted work.** `answer/computed.py` plus the `builder.py` and
-   `layer.yaml` changes are unstaged. They add the rate-answer path and the
-   `PROTECTED_ATTRIBUTE_GROUPING` refusal — both demo-relevant. Commit before
-   recording.
+5. ~~**Uncommitted work.**~~ **Resolved** — committed as `f7fed4c`.
+
+---
+
+## C§10 · What changed on 26 Jul 2026, and why it matters on stage
+
+Six defects were found by driving the running product rather than the unit
+tests. The suite was green through all of them. Three produced a **confident
+wrong number**, which is the specific failure this system claims to prevent —
+so they are worth knowing about before a judge asks "how do you know it works?"
+
+| # | Defect | What a judge would have seen |
+|---|---|---|
+| 1 | Inherited-metric branch built a 3-tuple where the code unpacked 4 | **HTTP 500 on turn two of every conversation.** Multi-turn — the PS1 §1 headline — was dead |
+| 2 | `new_conversation_id` hashed `officer \| DEMO_NOW`, both constants, under `INSERT OR IGNORE` | Every session silently joined the first one. A fresh *"and Belagavi?"* answered **3,530 statewide**, and the declared DPDP purpose-of-access was discarded |
+| 3 | `resolve_stations` matched station names only, by substring | *"Belagavi"* (a district) matched nothing → statewide answer under a Belagavi heading. *"Mysuru"* matched the station code `MYS` → a station in another district |
+| 4 | Context carry-forward keyed on exact dimension name | *"and Belagavi?"* then *"and Devaraja?"* gave `station=Devaraja AND district=Belagavi` → **0**, rendered as a confident VALUE |
+| 5 | `rate.crime_per_1000` declares `sql: "NULL"`; the compiler had no computed branch | **The headline insight was unreachable from the ask path.** "Crime rate by district" — a chip on the landing screen — always refused, as did the follow-up chip the system generates for itself |
+| 6 | *"cases by caste"* resolved to `cases.registered` + an `sc_st` filter | Answered **187** to a question that must be refused. Now `PROTECTED_ATTRIBUTE_GROUPING`; SC/ST atrocity counts stay answerable |
+
+**Say this if asked how the system is verified.** The honest answer is stronger
+than the polished one:
+
+> The unit suite was green while multi-turn returned 500 and the headline rate
+> insight was unreachable. Unit tests were checking the resolver in isolation;
+> nothing crossed the Python/TypeScript boundary or drove the real endpoints.
+> Two new suites now do: `test_conversation_context.py` drives the endpoints the
+> demo drives, and `test_suggestions_are_answerable.py` reads the suggestion
+> chips out of the TypeScript source and asserts the backend can answer every
+> one of them. **A suggestion the product makes must be a question the product
+> answers.**
+
+Holdout was re-run after every one of these changes: **98.2%, unchanged** — all
+seven tiers met, parity 1.00, 4/4 mutations detected. The pre-commit holdout
+guard fired on the `layer.yaml` edit and the commit message states the
+provenance of the change rather than bypassing it silently.
