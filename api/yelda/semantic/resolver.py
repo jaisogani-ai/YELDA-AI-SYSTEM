@@ -352,15 +352,66 @@ def _phrase_hits(q: str, phrases: list[tuple]) -> list[tuple]:
 
 
 def resolve_stations(question: str, station_names: list[dict]) -> list[Filter]:
+    """Resolve a place name to a station OR a district filter.
+
+    Districts are matched as well as stations, and this is not a nicety. The
+    corpus has a station "Belagavi City" inside a district "Belagavi". Matching
+    station names alone meant an officer who said "Belagavi" — the district, and
+    the ordinary way to say it — matched nothing, no filter was applied, and the
+    answer came back STATEWIDE while presenting as an answer about Belagavi.
+    Silently wrong scope is the failure this system exists to prevent, and it
+    was sitting in the documented demo script.
+
+    Station wins over district when both match, because it is the narrower
+    reading: "Belagavi City" must not also pull in the whole district. The
+    longest candidate is matched first for the same reason.
+    """
     q = normalise(question)
-    out = []
-    for st in station_names:
+    out: list[Filter] = []
+
+    matched_station = False
+    for st in sorted(station_names, key=lambda s: -len(str(s["name"]))):
         for candidate in (st["name"], st["name_kn"], st["code"]):
-            c = normalise(str(candidate))
-            if len(c) >= 3 and c in q:
+            if _names_a_place(q, str(candidate)):
                 out.append(Filter("station", "==", st["name"], str(candidate)))
+                matched_station = True
                 break
+        if matched_station:
+            break
+
+    if matched_station:
+        return out
+
+    districts = {str(s["district"]) for s in station_names if s.get("district")}
+    for district in sorted(districts, key=len, reverse=True):
+        if _names_a_place(q, district):
+            out.append(Filter("district", "==", district, district))
+            break
     return out
+
+
+def _names_a_place(q: str, candidate: str) -> bool:
+    """Whole-word containment, with Kannada's morphology accounted for.
+
+    Plain substring matching sent "Mysuru" to the station whose CODE is MYS — a
+    station in a different district — and the officer got that station's figures
+    under the heading they asked for. Short codes are exactly the tokens most
+    likely to appear inside a longer word, so the boundary check matters most
+    precisely where the damage is worst.
+
+    But a trailing boundary is a LATIN assumption. Kannada is agglutinative: an
+    officer writes ಬೆಳಗಾವಿಯಲ್ಲಿ — "Belagavi" fused with the locative -ಯಲ್ಲಿ — and
+    the place name is never followed by a space. Requiring a closing boundary
+    there would refuse every Kannada place reference in the corpus. So Kannada
+    candidates anchor at the start of a word and are free to carry a suffix;
+    Latin candidates must be whole words at both ends.
+    """
+    c = normalise(candidate)
+    if len(c) < 3:
+        return False
+    leading = r"(?<![\wಀ-೿])"
+    trailing = "" if any("ಀ" <= ch <= "೿" for ch in c) else r"(?![\wಀ-೿])"
+    return re.search(leading + re.escape(c) + trailing, q) is not None
 
 
 # Words that carry no semantic load for resolution. Anything OUTSIDE this set
@@ -439,7 +490,11 @@ def resolve(
         # resolved object is both deterministic and traceable.
         metric = idx.metrics_by_name.get(context_metric)
         if metric:
-            metric_hits = [(f"<inherited:{context_metric}>", metric, 1.0)]
+            # Four elements, like every other producer: (phrase, metric, weight,
+            # matched). `matched` is None because nothing in THIS turn's text was
+            # matched — the measure came from the previous turn — so the coverage
+            # gate below still holds every word of "and Belagavi?" to account.
+            metric_hits = [(f"<inherited:{context_metric}>", metric, 1.0, None)]
             inherited_metric = True
 
     if not metric_hits:

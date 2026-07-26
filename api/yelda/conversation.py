@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import secrets
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -228,7 +229,22 @@ def _strip_markers(question: str, markers: list[str]) -> str:
 # ---------------------------------------------------------------------------
 
 def new_conversation_id(officer_code: str, now: datetime) -> str:
-    raw = f"{officer_code}|{now.isoformat()}".encode()
+    """A conversation id must be unique. It is not a content hash.
+
+    This previously hashed `officer|now`, and `now` is DEMO_NOW — a frozen
+    constant — so every conversation an officer ever opened collapsed onto one
+    id. Combined with INSERT OR IGNORE below, each new session silently attached
+    to the first one: it inherited that thread's measure, so a bare follow-up
+    like "and Belagavi?" resolved against a stranger's earlier turn and returned
+    a confident statewide number with no Belagavi filter on it. The declared
+    purpose-of-access was discarded too, while queries kept logging under the
+    original purpose — an audit-integrity defect, not just a context bug.
+
+    Determinism in this system is a property of ANSWERS — the compiled query,
+    the rule table, the replayable agent chain. Identity is not an answer, and
+    making it derivable was the mistake. 128 bits of entropy.
+    """
+    raw = f"{officer_code}|{now.isoformat()}|{secrets.token_hex(16)}".encode()
     return "conv_" + hashlib.sha256(raw).hexdigest()[:18]
 
 
@@ -239,8 +255,11 @@ def new_turn_id(conversation_id: str, seq: int) -> str:
 def start_conversation(conn, officer_code: str, officer_rank: str,
                        station_code: str, purpose: str, now: datetime) -> str:
     cid = new_conversation_id(officer_code, now)
+    # A plain INSERT, deliberately. `OR IGNORE` turned an id collision into a
+    # silent attach to somebody else's thread; if identity generation ever
+    # regresses, this must fail loudly instead of corrupting the audit record.
     conn.execute(
-        "INSERT OR IGNORE INTO conversation VALUES (?,?,?,?,?,?,?)",
+        "INSERT INTO conversation VALUES (?,?,?,?,?,?,?)",
         (cid, officer_code, officer_rank, station_code, purpose,
          now.replace(microsecond=0).isoformat(), None),
     )
