@@ -9,6 +9,7 @@ the live route table and fails the build if one is ever added.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from typing import Any, List, Optional
 
@@ -40,9 +41,17 @@ app = FastAPI(
     description="Investigation intelligence OS — Karnataka State Police",
     version="0.1.0",
 )
+# Local development is the default and needs no configuration. A public demo
+# tunnel is opt-in: set YELDA_PUBLIC_ORIGIN_REGEX to the origin pattern the
+# frontend will be served from. It is deliberately NOT a wildcard default —
+# an origin allow-list that ships open is one deploy away from being the
+# production configuration.
+_PUBLIC_ORIGIN_REGEX = os.environ.get("YELDA_PUBLIC_ORIGIN_REGEX")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origin_regex=_PUBLIC_ORIGIN_REGEX,
     allow_methods=["*"],
     allow_headers=["*"],
 )

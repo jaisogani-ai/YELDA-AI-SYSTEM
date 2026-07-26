@@ -269,7 +269,11 @@ def test_every_env_var_is_deployment_config_not_a_secret():
                "NEXT_PUBLIC_API",
                # Selects the socket-① implementation. A mode name, not a secret:
                # its only legal value is "claude". See test_a_typo_fails_closed.
-               "YELDA_NORMALISER"}
+               "YELDA_NORMALISER",
+               # CORS origin pattern for a public demo tunnel. Not a secret —
+               # an origin allow-list is public by nature. Unset by default so
+               # the shipped configuration stays localhost-only.
+               "YELDA_PUBLIC_ORIGIN_REGEX"}
     unexpected = found - allowed
     assert not unexpected, (
         f"undeclared environment variables: {sorted(unexpected)}. "
