@@ -6,3 +6,12 @@ __pycache__/
 yelda.db
 .DS_Store
 .holdout-accessed
+functions/yelda_api/vendor/
+functions/yelda_api/yelda.db
+client/_next/
+client/*.html
+client/*.txt
+client/case/
+client/audit/
+client/404/
+web/out/

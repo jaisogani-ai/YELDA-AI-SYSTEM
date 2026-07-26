@@ -116,7 +116,7 @@ export default function HomePage() {
           {horizon && horizon.cases.length > 0 && (
             <BreachHorizon
               horizon={horizon}
-              onSelect={(c) => router.push(`/case/${c.fir_id}`)}
+              onSelect={(c) => router.push(`/case?id=${c.fir_id}`)}
             />
           )}
         </Panel>

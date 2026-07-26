@@ -17,10 +17,14 @@ compiler bug cannot mutate case data.
 from __future__ import annotations
 
 import sqlite3
+import os
 from pathlib import Path
 from typing import Any
 
-DB_PATH = Path(__file__).resolve().parent.parent / "yelda.db"
+# YELDA_DB lets a serverless deploy point at the database bundled beside the
+# function, where the package is vendored rather than installed from the repo.
+DB_PATH = Path(os.environ.get("YELDA_DB")
+               or Path(__file__).resolve().parent.parent / "yelda.db")
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 

@@ -10,14 +10,14 @@ the live route table and fails the build if one is ever added.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import agents as agent_mod
-from . import brief, conversation as conv, geo_aggregate, ingest, population, provenance
+from . import brief, conversation as conv, geo_aggregate, ingest, population, provenance, storage
 from .semantic import validate as semantic_validate
 from .answer.builder import build_answer
 from .audit import log as audit
@@ -89,7 +89,14 @@ def health(conn=Depends(get_conn)) -> dict:
         "firs": fetch_one(conn, "SELECT COUNT(*) c FROM fir")["c"],
         "as_of": DEMO_NOW.isoformat(),
         "data_source": "synthetic",
+        "storage": storage.status(),
     }
+
+
+@app.get("/governance/storage")
+def governance_storage() -> dict:
+    """Which writes are durable here, and the migration for the ones that are not."""
+    return {**storage.status(), "datastore_plan": storage.datastore_plan()}
 
 
 @app.get("/stations")
@@ -122,8 +129,8 @@ def officers(conn=Depends(get_conn)) -> dict:
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
-    officer_code: str | None = None
-    language: str | None = None
+    officer_code: Optional[str] = None
+    language: Optional[str] = None
 
 
 @app.post("/ask")
@@ -162,10 +169,10 @@ def ask(req: AskRequest, conn=Depends(get_conn)) -> dict:
 
 @app.get("/cases")
 def cases(
-    station_code: str | None = None,
-    offence_class: str | None = None,
-    status: str | None = None,
-    clock_state: str | None = None,
+    station_code: Optional[str] = None,
+    offence_class: Optional[str] = None,
+    status: Optional[str] = None,
+    clock_state: Optional[str] = None,
     limit: int = Query(60, le=300),
     conn=Depends(get_conn),
 ) -> dict:
@@ -402,7 +409,7 @@ def case_satellite(fir_id: int, conn=Depends(get_conn)) -> dict:
 @app.get("/horizon")
 def horizon(
     days: int = Query(30, le=90),
-    station_code: str | None = None,
+    station_code: Optional[str] = None,
     limit: int = Query(120, le=500),
     conn=Depends(get_conn),
 ) -> dict:
@@ -513,7 +520,7 @@ def horizon(
 # --- aggregate lenses ------------------------------------------------------
 
 @app.get("/evidence/aggregate")
-def evidence_aggregate(station_code: str | None = None, conn=Depends(get_conn)) -> dict:
+def evidence_aggregate(station_code: Optional[str] = None, conn=Depends(get_conn)) -> dict:
     station_id = None
     if station_code:
         row = fetch_one(conn, "SELECT id FROM station WHERE code = ?", (station_code,))
@@ -527,7 +534,7 @@ def evidence_aggregate(station_code: str | None = None, conn=Depends(get_conn)) 
 
 
 @app.get("/linkage/communities")
-def linkage_communities(station_code: str | None = None, conn=Depends(get_conn)) -> dict:
+def linkage_communities(station_code: Optional[str] = None, conn=Depends(get_conn)) -> dict:
     station_id = None
     if station_code:
         row = fetch_one(conn, "SELECT id FROM station WHERE code = ?", (station_code,))
@@ -557,10 +564,10 @@ def evidence_rules(conn=Depends(get_conn)) -> dict:
 
 
 class ClockRuleUpdate(BaseModel):
-    offset_days: int | None = Field(None, ge=1, le=365)
-    escalation_ladder: str | None = None
-    notification_status: str | None = None
-    note: str | None = None
+    offset_days: Optional[int] = Field(None, ge=1, le=365)
+    escalation_ladder: Optional[str] = None
+    notification_status: Optional[str] = None
+    note: Optional[str] = None
 
 
 @app.patch("/rules/clocks/{rule_id}")
@@ -641,7 +648,7 @@ def drone_status() -> dict:
 # ---------------------------------------------------------------------------
 
 class StartConversation(BaseModel):
-    officer_code: str | None = None
+    officer_code: Optional[str] = None
     # DPDP Act 2023 purpose limitation: why this data is being accessed. Captured
     # per conversation and written to every audit entry it produces.
     purpose: str = Field(min_length=3, max_length=120,
@@ -666,6 +673,7 @@ def start_conversation(req: StartConversation, conn=Depends(get_conn)) -> dict:
         wconn.close()
     return {
         "conversation_id": cid,
+        "durability": storage.write_warning(),
         "officer": principal.officer_code,
         "rank": principal.rank,
         "scope": principal.scope,
@@ -844,7 +852,7 @@ def replay_chain(chain_id: str, conn=Depends(get_conn)) -> dict:
 
 
 @app.get("/geo/density")
-def geo_density(offence_class: str | None = None, since: str | None = None,
+def geo_density(offence_class: Optional[str] = None, since: Optional[str] = None,
                 conn=Depends(get_conn)) -> dict:
     """Aggregate density field. Cells under the threshold are suppressed."""
     return geo_aggregate.density_report(
@@ -858,14 +866,14 @@ def governance_retention() -> dict:
 
 
 @app.get("/rates/cells")
-def rate_cells(offence_class: str | None = None, since: str | None = None,
+def rate_cells(offence_class: Optional[str] = None, since: Optional[str] = None,
                conn=Depends(get_conn)) -> dict:
     """Crime rate per 500m cell. The only mappable spatial figure."""
     return population.cell_rates(conn, offence_class=offence_class, since=since)
 
 
 @app.get("/rates/by/{dimension}")
-def rate_by(dimension: str, offence_class: str | None = None,
+def rate_by(dimension: str, offence_class: Optional[str] = None,
             conn=Depends(get_conn)) -> dict:
     try:
         return population.rate_by_dimension(conn, dimension, offence_class)
@@ -923,7 +931,7 @@ def financial_thresholds(conn=Depends(get_conn)) -> dict:
 
 
 @app.get("/trends/seasonal")
-def trends_seasonal(offence_class: str | None = None, conn=Depends(get_conn)) -> dict:
+def trends_seasonal(offence_class: Optional[str] = None, conn=Depends(get_conn)) -> dict:
     """PS1 §3 — seasonal and event-based crime trend analysis.
 
     Counts by calendar month and by day-of-week, plus a festival/event overlay
@@ -1084,6 +1092,9 @@ def ingest_csv(req: IngestRequest, conn=Depends(get_conn)) -> dict:
 
     payload["committed"] = True
     payload["result"] = result
+    warning = storage.write_warning()
+    if warning:
+        payload["durability"] = warning
     return payload
 
 

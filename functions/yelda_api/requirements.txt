@@ -1,0 +1,9 @@
+# Catalyst Advanced I/O runtime is python3.9. Pins are exact so a deploy is
+# reproducible; a floating range that resolves differently in the build
+# container than it did locally is a debugging session nobody needs.
+fastapi==0.115.6
+pydantic==2.10.4
+starlette==0.41.3
+PyYAML==6.0.2
+reportlab==4.2.5
+a2wsgi==1.10.7

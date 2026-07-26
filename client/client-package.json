@@ -1,0 +1,7 @@
+{
+  "name": "yelda-client",
+  "version": "0.1.0",
+  "description": "YELDA — AI Investigation OS. Static client hosted on Catalyst.",
+  "homepage": "index.html",
+  "main": "index.html"
+}

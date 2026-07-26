@@ -9,12 +9,12 @@
  */
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
-import { AgentLedger } from "@/components/AgentLedger";
-import { ClockRail } from "@/components/ClockRail";
-import { EvidenceLedger } from "@/components/EvidenceLedger";
-import { Shell } from "@/components/Shell";
-import { Caveat, Docket, Notice, Panel, Stamp, SyntheticStrip } from "@/components/primitives";
+import { useEffect, useState } from "react";
+import { AgentLedger } from "./AgentLedger";
+import { ClockRail } from "./ClockRail";
+import { EvidenceLedger } from "./EvidenceLedger";
+import { Shell } from "./Shell";
+import { Caveat, Docket, Notice, Panel, Stamp, SyntheticStrip } from "./primitives";
 import { get, fmtDate } from "@/lib/api";
 import type { AgentEntry, EvidenceReport } from "@/lib/api";
 
@@ -29,8 +29,7 @@ const LENSES = [
 
 type LensId = (typeof LENSES)[number]["id"];
 
-export default function CasePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+export default function CaseDetail({ id }: { id: string }) {
   const [lens, setLens] = useState<LensId>("deadlines");
   const [kn, setKn] = useState(false);
   const [detail, setDetail] = useState<any>(null);

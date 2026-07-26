@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.zohocdn.com/catalyst/schema/catalyst.json",
+  "project_name": "yelda",
+  "functions": {
+    "source": "functions",
+    "targets": ["yelda_api"]
+  },
+  "client": {
+    "source": "client"
+  }
+}
