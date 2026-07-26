@@ -149,6 +149,8 @@ def build_answer(
     principal: Principal,
     stations: list[dict] | None = None,
     now: datetime | None = None,
+    context_metric: str | None = None,
+    context_filters: list | None = None,
 ) -> AnswerObject:
     started = time.perf_counter()
     now = now or datetime.now()
@@ -156,7 +158,10 @@ def build_answer(
     language = _detect_language(question)
     aid = _answer_id(question, now)
 
-    candidates, signal = resolve(question, stations=stations, now=now)
+    candidates, signal = resolve(
+        question, stations=stations, now=now,
+        context_metric=context_metric, context_filters=context_filters,
+    )
 
     if isinstance(signal, ClarificationSignal):
         return _clarification_answer(aid, signal, now, started, language)
@@ -245,6 +250,14 @@ def build_answer(
         "sql_shape": compiled.sql_shape.strip(),
         "param_count": len(compiled.params),
         "metrics_used": [compiled.metric_name],
+        "group_by": compiled.group_by,
+        # Filters are surfaced so a conversation can carry them into the next
+        # turn. "And Belagavi?" needs to know what the previous turn filtered on.
+        "filters": [
+            {"dimension": f.dimension, "operator": f.operator,
+             "value": f.value, "source_phrase": f.source_phrase}
+            for f in resolution.filters
+        ],
         "row_cap": compiled.row_cap,
         "rls_applied": compiled.rls_applied,
         "semantic_version": SEMANTIC_VERSION,

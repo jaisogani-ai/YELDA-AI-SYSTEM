@@ -12,11 +12,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import agents as agent_mod
+from . import brief, conversation as conv
 from .answer.builder import build_answer
 from .audit import log as audit
 from .db import connect, connect_ro, fetch_all, fetch_one
@@ -631,3 +632,201 @@ def drone_status() -> dict:
         "source": "Drone Rules 2021 (India)",
         "path_to_capability": "Police unit UIN, DigitalSky operator registration, and zone clearance would all precede any flight. None is in place.",
     }
+
+
+# ---------------------------------------------------------------------------
+# CONVERSATION (PS1 §1)
+# ---------------------------------------------------------------------------
+
+class StartConversation(BaseModel):
+    officer_code: str | None = None
+    # DPDP Act 2023 purpose limitation: why this data is being accessed. Captured
+    # per conversation and written to every audit entry it produces.
+    purpose: str = Field(min_length=3, max_length=120,
+                         default="Investigation support")
+
+
+class TurnRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    input_mode: str = Field(default="text", pattern="^(text|voice)$")
+
+
+@app.post("/conversations")
+def start_conversation(req: StartConversation, conn=Depends(get_conn)) -> dict:
+    principal = _principal(conn, req.officer_code)
+    wconn = connect()
+    try:
+        cid = conv.start_conversation(
+            wconn, principal.officer_code, principal.rank,
+            principal.station_code, req.purpose, DEMO_NOW,
+        )
+    finally:
+        wconn.close()
+    return {
+        "conversation_id": cid,
+        "officer": principal.officer_code,
+        "rank": principal.rank,
+        "scope": principal.scope,
+        "purpose": req.purpose,
+        "data_source": "synthetic",
+    }
+
+
+@app.post("/conversations/{conversation_id}/turns")
+def add_turn(conversation_id: str, req: TurnRequest, conn=Depends(get_conn)) -> dict:
+    """One conversational turn, with deterministic context resolution.
+
+    The plan is computed first and recorded whether or not it succeeds, so a
+    wrong inheritance is visible after the fact rather than invisible inside a
+    prompt.
+    """
+    row = fetch_one(conn, "SELECT * FROM conversation WHERE id = ?", (conversation_id,))
+    if row is None:
+        raise HTTPException(404, f"No conversation {conversation_id}")
+
+    principal = _principal(conn, row["officer_code"])
+    stations = fetch_all(conn, "SELECT id, code, name, name_kn, district FROM station")
+    context = conv.load_context(conn, conversation_id)
+    plan = conv.plan_turn(req.question, context, stations)
+    language = "kn" if any("ಀ" <= c <= "೿" for c in req.question) else "en"
+
+    # --- re-render: no query is run --------------------------------------
+    if plan.directive == "RERENDER" and context:
+        prior = fetch_one(conn, "SELECT * FROM turn WHERE id = ?", (context.turn_id,))
+        return {
+            "conversation_id": conversation_id,
+            "directive": "RERENDER",
+            "target_language": plan.target_language,
+            "reused_turn": context.turn_id,
+            "metric": context.metric,
+            "resolution_trace": plan.trace,
+            "prior_dsl": (prior or {}).get("compiled_dsl"),
+            "note": "Re-rendered from the stored result. No query was executed.",
+            "data_source": "synthetic",
+        }
+
+    # --- unresolvable reference: ask ------------------------------------
+    if plan.directive == "ASK":
+        return {
+            "conversation_id": conversation_id,
+            "directive": "ASK",
+            "response_type": "CLARIFICATION",
+            "clarification": {
+                "reason_code": "UNRESOLVED_REFERENCE",
+                "question": f"There is no previous result for "
+                            f"'{plan.ambiguous_reference}' to refer to. What would "
+                            f"you like to measure?",
+                "options": ["Cases registered", "Cases pending",
+                            "Breached deadlines", "Missing mandated artefacts"],
+            },
+            "resolution_trace": plan.trace,
+            "data_source": "synthetic",
+        }
+
+    from .semantic.resolver import Filter as _Filter
+    ctx_filters = [
+        _Filter(f["dimension"], f["operator"], f["value"], f["source_phrase"])
+        for f in plan.inherited_filters
+    ] if plan.inherited_filters else None
+
+    answer = build_answer(
+        conn, plan.question, principal, stations, DEMO_NOW,
+        context_metric=plan.inherited_metric,
+        context_filters=ctx_filters,
+    )
+
+    wconn = connect()
+    try:
+        seq = conv.next_seq(wconn, conversation_id)
+        turn_id = conv.record_turn(
+            wconn, conversation_id, seq, raw_input=req.question,
+            input_mode=req.input_mode, language=language, plan=plan,
+            answer=answer, agent_chain_id=None, now=DEMO_NOW,
+        )
+        entry = audit.record(
+            wconn,
+            officer_code=principal.officer_code, officer_rank=principal.rank,
+            station_code=principal.station_code,
+            query_text=f"[{row['purpose']}] {req.question}",
+            query_language=language, response_type=answer.response_type,
+            compiled_dsl=(answer.compiled_query or {}).get("dsl"),
+            sql_shape=(answer.compiled_query or {}).get("sql_shape"),
+            refusal_reason=(answer.refusal or {}).get("reason_code"),
+            rows_touched=answer.provenance["rows_touched"],
+            fir_ids=answer.provenance["fir_ids"],
+            confidence=answer.confidence["score"], occurred_at=DEMO_NOW,
+        )
+        answer.audit_ref = f"aud_{entry['id']}"
+    finally:
+        wconn.close()
+
+    payload = answer.to_dict()
+    payload.update({
+        "conversation_id": conversation_id,
+        "turn_id": turn_id,
+        "seq": seq,
+        "directive": plan.directive,
+        "rewritten_question": plan.question if plan.question != req.question else None,
+        "inherited_from_turn": plan.inherited_from_turn,
+        "resolution_trace": plan.trace,
+    })
+    return payload
+
+
+@app.get("/conversations/{conversation_id}")
+def get_conversation(conversation_id: str, conn=Depends(get_conn)) -> dict:
+    row = fetch_one(conn, "SELECT * FROM conversation WHERE id = ?", (conversation_id,))
+    if row is None:
+        raise HTTPException(404, f"No conversation {conversation_id}")
+    return {"conversation": row, "turns": conv.load_turns(conn, conversation_id),
+            "data_source": "synthetic"}
+
+
+@app.get("/conversations/{conversation_id}/brief.pdf")
+def conversation_brief(conversation_id: str, conn=Depends(get_conn)):
+    """PS1 §1 — save conversation history as a PDF, generated server-side."""
+    row = fetch_one(conn, "SELECT * FROM conversation WHERE id = ?", (conversation_id,))
+    if row is None:
+        raise HTTPException(404, f"No conversation {conversation_id}")
+    turns = conv.load_turns(conn, conversation_id)
+    if not turns:
+        raise HTTPException(400, "Conversation has no turns to export")
+
+    fir_ids: list[str] = []
+    for entry in fetch_all(
+        conn, "SELECT fir_ids FROM audit_log WHERE officer_code = ? "
+              "ORDER BY id DESC LIMIT 40", (row["officer_code"],)
+    ):
+        fir_ids.extend([f for f in (entry["fir_ids"] or "").split(",") if f])
+    fir_ids = sorted(set(fir_ids))
+
+    pdf_bytes, digest = brief.render_brief(row, turns, fir_ids=fir_ids, now=DEMO_NOW)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition":
+                f'attachment; filename="yelda-{conversation_id}.pdf"',
+            "X-Body-SHA256": digest,
+        },
+    )
+
+
+@app.get("/conversations/{conversation_id}/brief/verify")
+def verify_conversation_brief(conversation_id: str, claimed: str,
+                              conn=Depends(get_conn)) -> dict:
+    """Recompute the footer hash from the source record.
+
+    Exposed so the integrity claim printed on the document is checkable rather
+    than decorative.
+    """
+    row = fetch_one(conn, "SELECT * FROM conversation WHERE id = ?", (conversation_id,))
+    if row is None:
+        raise HTTPException(404, f"No conversation {conversation_id}")
+    return brief.verify_brief(row, conv.load_turns(conn, conversation_id), claimed)
+
+
+@app.get("/brief/font-status")
+def brief_font_status() -> dict:
+    """Whether Kannada will render correctly, and from where."""
+    return brief.font_status()

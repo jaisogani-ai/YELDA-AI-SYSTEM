@@ -252,3 +252,56 @@ BEFORE DELETE ON audit_log
 BEGIN
     SELECT RAISE(ABORT, 'audit_log is append-only');
 END;
+
+-- ---------------------------------------------------------------------------
+-- Conversation state (PS1 §1: context-aware follow-up without repeating context)
+--
+-- Immutable. A correction appends a new turn referencing the prior one rather
+-- than editing it, so the record of what was asked survives the record of what
+-- was meant.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE conversation (
+    id              TEXT PRIMARY KEY,       -- conv_<ulid-ish>
+    officer_code    TEXT NOT NULL,
+    officer_rank    TEXT NOT NULL,
+    station_code    TEXT NOT NULL,
+    purpose         TEXT NOT NULL,          -- purpose-of-access, DPDP purpose limitation
+    started_at      TEXT NOT NULL,
+    last_turn_at    TEXT
+);
+
+CREATE TABLE turn (
+    id              TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversation(id),
+    seq             INTEGER NOT NULL,
+    supersedes_turn_id TEXT REFERENCES turn(id),   -- corrections append, never edit
+
+    raw_input       TEXT NOT NULL,
+    input_mode      TEXT NOT NULL DEFAULT 'text', -- text / voice
+    detected_language TEXT NOT NULL,
+
+    -- what the resolver decided, and why
+    resolved_metric TEXT,
+    resolved_filters TEXT,                  -- JSON
+    resolved_group_by TEXT,                 -- JSON
+    inherited_from_turn TEXT,               -- which turn supplied elided context
+    resolution_trace TEXT,                  -- JSON: every context decision, for the drawer
+
+    compiled_dsl    TEXT,
+    result_hash     TEXT,
+    response_type   TEXT NOT NULL,          -- VALUE / REFUSAL / CLARIFICATION
+    refusal_reason  TEXT,
+    agent_chain_id  TEXT,
+    latency_ms      INTEGER NOT NULL DEFAULT 0,
+    occurred_at     TEXT NOT NULL,
+    UNIQUE (conversation_id, seq)
+);
+
+CREATE INDEX idx_turn_conversation ON turn(conversation_id, seq);
+
+CREATE TRIGGER turn_no_update
+BEFORE UPDATE ON turn
+BEGIN
+    SELECT RAISE(ABORT, 'turn is append-only; corrections append a new turn');
+END;

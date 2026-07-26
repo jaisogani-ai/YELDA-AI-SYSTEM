@@ -141,7 +141,8 @@ dimensions:
     synonyms_kn: [ಅಪರಾಧ ವಿಧ, ಪ್ರಕಾರ, ವರ್ಗ]
     values:
       body: [assault, hurt, murder, violence, ಹಲ್ಲೆ, ಕೊಲೆ]
-      property: [theft, burglary, robbery, ಕಳ್ಳತನ, ದರೋಡೆ]
+      property: [theft, burglary, robbery, dacoity, snatching, house break,
+        ಕಳ್ಳತನ, ದರೋಡೆ, ಡಕಾಯಿತಿ, ಕಸಿದುಕೊಳ್ಳುವಿಕೆ]
       women: [crimes against women, women, dowry, harassment, ಮಹಿಳೆ, ವರದಕ್ಷಿಣೆ, ಕಿರುಕುಳ]
       sc_st: [atrocity, sc st, caste, ದೌರ್ಜನ್ಯ, ಜಾತಿ]
       narcotics: [drugs, ndps, narcotics, ಮಾದಕ ವಸ್ತು]

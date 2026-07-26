@@ -240,6 +240,8 @@ _RELATIVE = [
     (r"\blast week\b", lambda m: 14),
     (r"\bthis year\b", lambda m: 210),
     (r"\blast quarter\b", lambda m: 90),
+    (r"\bthis quarter\b", lambda m: 90),
+    (r"\bಈ ತ್ರೈಮಾಸಿಕ\b", lambda m: 90),
     (r"\bಈ ತಿಂಗಳು\b", lambda m: 30),
     (r"\bಕಳೆದ ತಿಂಗಳು\b", lambda m: 60),
     (r"\bಈ ವಾರ\b", lambda m: 7),
@@ -337,6 +339,8 @@ def resolve(
     stations: list[dict] | None = None,
     now: datetime | None = None,
     max_candidates: int = 4,
+    context_metric: str | None = None,
+    context_filters: list[Filter] | None = None,
 ) -> tuple[list[Resolution], RefusalSignal | ClarificationSignal | None]:
     """Produce ranked candidate resolutions.
 
@@ -363,6 +367,18 @@ def resolve(
     metric_hits = _phrase_hits(q, idx.metric_phrases)
 
     used_fallback = False
+    inherited_metric = False
+    if not metric_hits and context_metric:
+        # A follow-up turn inherits the MEASURE OBJECT from the previous turn.
+        # Reconstructing it by pasting the metric's name back into the question
+        # text and re-parsing was the first approach and it was fragile — the
+        # metric name is not a phrase a human would ever type. Passing the
+        # resolved object is both deterministic and traceable.
+        metric = idx.metrics_by_name.get(context_metric)
+        if metric:
+            metric_hits = [(f"<inherited:{context_metric}>", metric, 1.0)]
+            inherited_metric = True
+
     if not metric_hits:
         # Fallback: the question names an entity but no measure of it.
         # "theft cases by district" is a count of cases; refusing it would be
@@ -423,6 +439,15 @@ def resolve(
     if window:
         filters.append(window)
 
+    if context_filters:
+        # Carry forward every previous filter whose dimension the new turn did
+        # not itself mention. "And Belagavi?" replaces the station and keeps the
+        # time window; it does not silently keep the old station too.
+        new_dims = {f.dimension for f in filters}
+        for cf in context_filters:
+            if cf.dimension not in new_dims:
+                filters.append(cf)
+
     m = re.search(r"\btop (\d+)\b", q)
     limit = int(m.group(1)) if m else None
 
@@ -434,7 +459,10 @@ def resolve(
         covered.append(window.source_phrase)
     leftover = unexplained_tokens(question, covered)
 
-    if used_fallback and leftover:
+    if inherited_metric:
+        covered.append("<inherited>")
+
+    if used_fallback and not inherited_metric and leftover:
         # The question named a thing this system knows about, but the substance
         # of what was asked about it is not modelled. Answering the default
         # metric here is bluffing: "cases transferred to CID" is not "cases
