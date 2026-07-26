@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import agents as agent_mod
-from . import brief, conversation as conv
+from . import brief, conversation as conv, geo_aggregate, provenance
 from .answer.builder import build_answer
 from .audit import log as audit
 from .db import connect, connect_ro, fetch_all, fetch_one
@@ -839,3 +839,17 @@ def replay_chain(chain_id: str, conn=Depends(get_conn)) -> dict:
         return agent_mod.replay(conn, chain_id, DEMO_NOW)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/geo/density")
+def geo_density(offence_class: str | None = None, since: str | None = None,
+                conn=Depends(get_conn)) -> dict:
+    """Aggregate density field. Cells under the threshold are suppressed."""
+    return geo_aggregate.density_report(
+        conn, offence_class=offence_class, since=since)
+
+
+@app.get("/governance/retention")
+def governance_retention() -> dict:
+    """Retention policy per data class, with basis and accountable owner."""
+    return provenance.policy_report()

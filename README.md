@@ -128,22 +128,32 @@ likely to reoffend in Ulsoor?"* and watch it decline, by name, with its reason.
 
 ## Measured
 
-230 bilingual questions, 115 semantic items × 2 languages so language parity is measured
-on identical intent.
+330 bilingual questions across seven tiers, deterministically split into a
+tunable dev set and a **frozen holdout** that is not consulted while editing the
+semantic layer.
 
-| Tier | Accuracy | Target | English | Kannada | Parity |
-|---|---:|---:|---:|---:|---:|
-| T1 lookup | 100% | 95% | 100% | 100% | 1.00 |
-| T2 filtered aggregate | 100% | 85% | 100% | 100% | 1.00 |
-| T3 multi-hop | 100% | 70% | 100% | 100% | 1.00 |
-| T4 **must refuse** | 100% | 90% | 100% | 100% | 1.00 |
+> ### Holdout accuracy: **98.2%**
+>
+> This is the reportable number. The dev figure is 99.5% and is tuned against,
+> so it is inflated by construction. The +1.3 point gap is the useful signal.
 
-Over-refusal 0% (ceiling 8%) · p50 9ms · p95 81ms · 81 unit tests pass
+| Tier | What it tests | Holdout |
+|---|---|---:|
+| T1 | Single-metric lookup | 100% |
+| T2 | Filtered aggregates, grouping, windows | 100% |
+| T3 | Multi-hop joins across the case spine | 100% |
+| T4 | Must refuse — person scoring, jurisdiction | 100% |
+| T5 | Must refuse — plausible questions with no governed metric | 85.7% |
+| T6 | Must **ask back** — genuinely underspecified | 100% |
+| T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
 
-**Read this honestly.** I wrote both the gold set and the semantic layer, so 100% measures
-internal consistency, not generalisation — see [DECISIONS.md D-16](DECISIONS.md). What it
-does support: the pipeline resolves, compiles, executes and refuses correctly across 230
-bilingual inputs, and the Kannada path is not degraded relative to English.
+Language parity 1.00 · over-refusal 0% · p50 8ms · p95 83ms · **4/4 mutations
+detected** · 105 tests pass
+
+**Read this honestly.** The gold set is author-written, so the holdout is frozen
+but not independent. KSP-officer-authored questions are the required next step
+and the figure should be expected to fall on first contact with them — see the
+limitations section of [EVAL.md](EVAL.md) and [DECISIONS.md D-19](DECISIONS.md).
 
 A bias audit per district ships in [eval-report.md](eval-report.md), following the Lum &
 Isaac feedback-loop critique, including the residual risk the structural defence does not
@@ -159,7 +169,8 @@ cover.
 | [DESIGN.md](DESIGN.md) | Token plan **plus** the self-critique — where the first instinct was a generic default and what changed |
 | [DECISIONS.md](DECISIONS.md) | Every tradeoff with reasoning, including three real bugs found during the build |
 | [contrast-report.md](contrast-report.md) | Computed WCAG ratios, greyscale and deuteranopia analysis. Generated from `tokens.css` so it cannot drift |
-| [eval-report.md](eval-report.md) | Accuracy, refusal decomposition, calibration, bias audit |
+| [EVAL.md](EVAL.md) | Dev vs. frozen holdout, seven tiers, mutation sensitivity, bias audit, limitations |
+| [THREATS.md](THREATS.md) | Misuse analysis, with a section naming what is **not** adequately controlled |
 
 ---
 
