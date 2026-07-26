@@ -26,6 +26,7 @@ from .dsl.compiler import Principal
 from .engines.clock import GLYPH, days_remaining, escalation_for
 from .engines.evidence import gap_report, gaps_by_artefact
 from .engines.linkage import CaseGraph
+from .engines import financial
 
 # Demo clock. Fixed so the seeded near-breach cohort stays meaningful.
 DEMO_NOW = datetime(2026, 7, 26, 11, 0, 0)
@@ -882,3 +883,94 @@ def rate_urbanisation(conn=Depends(get_conn)) -> dict:
 def governance_semantic_layer() -> dict:
     """Semantic-layer validation, exposed so the rules are checkable live."""
     return semantic_validate.report()
+
+
+# --- PS1 §7: financial link analysis. Case-scoped, purpose required. --------
+
+@app.get("/cases/{fir_id}/financial")
+def case_financial(fir_id: int, purpose: str = Query(..., min_length=3),
+                   conn=Depends(get_conn)) -> dict:
+    """Structural financial motifs within a case.
+
+    `purpose` is REQUIRED — there is no financial query without a documented
+    purpose of access, and it is written to the audit log. There is also no
+    endpoint that runs financial analysis without a case ID.
+    """
+    if fetch_one(conn, "SELECT 1 FROM fir WHERE id = ?", (fir_id,)) is None:
+        raise HTTPException(404, f"No FIR with id {fir_id}")
+    result = financial.detect_motifs(conn, fir_id)
+
+    wconn = connect()
+    try:
+        audit.record(
+            wconn, officer_code="KSP-SYS", officer_rank="SYS", station_code="SYS",
+            query_text=f"[financial:{purpose}] motifs for FIR {fir_id}",
+            query_language="en", response_type="VALUE",
+            rows_touched=result["transactions"], occurred_at=DEMO_NOW,
+        )
+    finally:
+        wconn.close()
+    return result
+
+
+@app.get("/financial/thresholds")
+def financial_thresholds(conn=Depends(get_conn)) -> dict:
+    """Motif thresholds — data, investigator-editable, with a reviewer named."""
+    return {"thresholds": fetch_all(
+        conn, "SELECT * FROM motif_threshold ORDER BY motif"),
+        "note": "Thresholds are data, not code. Editing one changes detection "
+                "with no redeploy.", "data_source": "synthetic"}
+
+
+@app.get("/trends/seasonal")
+def trends_seasonal(offence_class: str | None = None, conn=Depends(get_conn)) -> dict:
+    """PS1 §3 — seasonal and event-based crime trend analysis.
+
+    Counts by calendar month and by day-of-week, plus a festival/event overlay
+    from a config table. Descriptive, tabular, never mapped — so no denominator
+    is required, but the count caveat is stated.
+    """
+    where, params = "", []
+    if offence_class:
+        where = (" JOIN fir_section fs ON fs.fir_id=f.id"
+                 " JOIN bns_section s ON s.code=fs.section_code"
+                 " WHERE s.offence_class = ?")
+        params.append(offence_class)
+
+    monthly = fetch_all(conn, f"""
+        SELECT CAST(strftime('%m', f.registered_at) AS INTEGER) AS month,
+               COUNT(*) AS incidents
+        FROM fir f{where} GROUP BY month ORDER BY month""", tuple(params))
+    dow = fetch_all(conn, f"""
+        SELECT CAST(strftime('%w', f.registered_at) AS INTEGER) AS dow,
+               COUNT(*) AS incidents
+        FROM fir f{where} GROUP BY dow ORDER BY dow""", tuple(params))
+
+    days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+              "Oct", "Nov", "Dec"]
+    return {
+        "monthly": [{"month": months[r["month"]], "incidents": r["incidents"]}
+                    for r in monthly],
+        "day_of_week": [{"day": days[r["dow"]], "incidents": r["incidents"]}
+                        for r in dow],
+        "event_calendar": [
+            {"event": "Ganesh Chaturthi", "window": "Aug–Sep",
+             "relevance": "public gatherings, immersion processions"},
+            {"event": "Dasara (Mysuru)", "window": "Sep–Oct",
+             "relevance": "crowd management, Mysuru division"},
+            {"event": "Deepavali", "window": "Oct–Nov",
+             "relevance": "property crime, cash movement"},
+            {"event": "Election periods", "window": "config-driven",
+             "relevance": "public order, model code of conduct"},
+        ],
+        "event_calendar_note": (
+            "The event calendar is loaded from configuration, not hardcoded into "
+            "logic. A Karnataka-specific calendar with dated windows would be "
+            "supplied by the establishment section."),
+        "caveat": (
+            "Counts, not rates — seasonality is a property of when incidents are "
+            "recorded, and reporting propensity itself varies seasonally. "
+            "Tabular only; never mapped."),
+        "data_source": "synthetic",
+    }

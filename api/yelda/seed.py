@@ -377,10 +377,88 @@ def seed(db_path=None, fir_count: int = FIR_COUNT, verbose: bool = True) -> None
     conn.commit()
 
     _seed_population(conn, rng, verbose)
+    _seed_financial(conn, rng, verbose)
 
     if verbose:
         _report(conn)
     conn.close()
+
+
+def _seed_financial(conn, rng, verbose: bool) -> None:
+    """Synthetic financial accounts and transactions with injected motifs.
+
+    Attached only to economic-offence-class cases. Every motif the detector can
+    find is deliberately planted in exactly one case so the demo has real
+    findings; the rest is background noise so the detector has to discriminate.
+    """
+    from .engines.financial import seed_thresholds
+    seed_thresholds(conn)
+
+    econ = [m["id"] for m in conn.execute(
+        """SELECT DISTINCT f.id FROM fir f JOIN fir_section fs ON fs.fir_id=f.id
+           JOIN bns_section s ON s.code=fs.section_code
+           WHERE s.offence_class='economic' LIMIT 60""").fetchall()]
+    if not econ:
+        return
+
+    acc_id, txn_id = 0, 0
+    accounts, txns = [], []
+
+    def mk_account(fir_id, kind, reason=None):
+        nonlocal acc_id
+        acc_id += 1
+        accounts.append((acc_id, f"ACC-{acc_id:04d}", fir_id, kind, reason, "synthetic"))
+        return acc_id
+
+    def mk_txn(a, b, amt, when, ch="upi"):
+        nonlocal txn_id
+        txn_id += 1
+        txns.append((txn_id, a, b, round(amt, 2), when.replace(microsecond=0).isoformat(),
+                     ch, "synthetic"))
+
+    base = NOW - timedelta(days=40)
+
+    # Case 0: fan-in (mule collection) — 6 sources into one hub.
+    hub = mk_account(econ[0], "mule_suspect", "receives from many")
+    for i in range(6):
+        src = mk_account(econ[0], "savings")
+        mk_txn(src, hub, rng.uniform(18000, 45000), base + timedelta(hours=i*6))
+
+    # Case 1: layering chain — 4 hops of similar value.
+    if len(econ) > 1:
+        chain = [mk_account(econ[1], "current") for _ in range(5)]
+        amt = 95000
+        for i in range(4):
+            mk_txn(chain[i], chain[i+1], amt, base + timedelta(days=1, hours=i*4))
+            amt *= 0.93
+
+    # Case 2: cycle — money returns to origin.
+    if len(econ) > 2:
+        ring = [mk_account(econ[2], "wallet") for _ in range(4)]
+        for i in range(4):
+            mk_txn(ring[i], ring[(i+1) % 4], 60000, base + timedelta(days=2, hours=i*3))
+
+    # Case 3: pass-through — in and straight out.
+    if len(econ) > 3:
+        thru = mk_account(econ[3], "savings", "rapid pass-through")
+        payer = mk_account(econ[3], "current")
+        payee = mk_account(econ[3], "current")
+        t0 = base + timedelta(days=3)
+        mk_txn(payer, thru, 200000, t0)
+        mk_txn(thru, payee, 195000, t0 + timedelta(hours=5))
+
+    # Background noise: benign 1-2 txn accounts on other economic cases.
+    for fir_id in econ[4:]:
+        a = mk_account(fir_id, "savings")
+        b = mk_account(fir_id, "current")
+        mk_txn(a, b, rng.uniform(5000, 30000), base + timedelta(days=rng.randint(0, 30)))
+
+    conn.executemany("INSERT INTO financial_account VALUES (?,?,?,?,?,?)", accounts)
+    conn.executemany("INSERT INTO financial_txn VALUES (?,?,?,?,?,?,?)", txns)
+    conn.commit()
+    if verbose:
+        print(f"    financial accounts  {len(accounts):>8,}")
+        print(f"    financial txns      {len(txns):>8,}")
 
 
 def _seed_population(conn, rng, verbose: bool) -> None:

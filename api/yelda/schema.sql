@@ -368,3 +368,39 @@ CREATE TABLE population_cell (
 
 CREATE INDEX idx_popcell_station ON population_cell(station_id);
 CREATE INDEX idx_popcell_conf ON population_cell(confidence);
+
+-- ---------------------------------------------------------------------------
+-- PS1 §7: financial link analysis. CASE-SCOPED, never a scan-all mode.
+-- Accounts are pseudonymous handles (ACC-xxxx); no holder name, no real number.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE financial_account (
+    id              INTEGER PRIMARY KEY,
+    handle          TEXT NOT NULL UNIQUE,   -- 'ACC-0421' — pseudonymous
+    fir_id          INTEGER NOT NULL REFERENCES fir(id),  -- the case that surfaced it
+    account_kind    TEXT NOT NULL,          -- savings / current / wallet / mule_suspect
+    flagged_reason  TEXT,
+    data_source     TEXT NOT NULL DEFAULT 'synthetic'
+);
+
+CREATE TABLE financial_txn (
+    id              INTEGER PRIMARY KEY,
+    from_account    INTEGER NOT NULL REFERENCES financial_account(id),
+    to_account      INTEGER NOT NULL REFERENCES financial_account(id),
+    amount          REAL NOT NULL,
+    occurred_at     TEXT NOT NULL,
+    channel         TEXT NOT NULL,          -- upi / imps / neft / cash_deposit
+    data_source     TEXT NOT NULL DEFAULT 'synthetic'
+);
+
+CREATE INDEX idx_txn_from ON financial_txn(from_account);
+CREATE INDEX idx_txn_to ON financial_txn(to_account);
+
+-- Motif thresholds are DATA, editable by an investigator, never hardcoded.
+CREATE TABLE motif_threshold (
+    motif           TEXT PRIMARY KEY,
+    param           TEXT NOT NULL,
+    value           REAL NOT NULL,
+    note            TEXT,
+    last_reviewed_by TEXT NOT NULL
+);
