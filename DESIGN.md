@@ -197,3 +197,105 @@ Applied to every screen: remove one thing.
 ## WHAT THIS IS NOT
 
 Banned, automatic rejection. Safety-critical: face or person bounding boxes · identity labels on video · blur/pixelation as redaction · individual crowd tracking · any person-level score anywhere. Aesthetic: glassmorphism over data · drop shadows on dark surfaces · gradient text · sparkle iconography · agent avatars or emoji · typewriter streaming · pulsing dots · `rounded-2xl` · hover lift · rainbow palettes · pure `#000`/`#FFF` · spinners · toast stacks · decorative hero imagery · lorem ipsum.
+
+---
+
+# THE CONVERSATIONAL SURFACE — Static Generative UI
+
+## PASS 1 — THE SELF-CRITIQUE
+
+### My first instinct was a chat column. It is a category error in policing.
+
+Left to default, I build: user bubble right, assistant bubble left, text
+streaming in with a blinking cursor, a "thinking…" state, and a scroll of
+history. That is what every competing team will build, because it is what every
+LLM product in the training distribution looks like.
+
+**It is wrong here for a reason that has nothing to do with taste.** Prose about
+data is unauditable. A sentence saying "there were 47 dacoity cases in Hubballi
+this quarter" cannot be checked, cited, sorted, exported, or challenged. It
+cannot be put in a chargesheet. An officer cannot click it to see which 47.
+
+**Changed to: Static Generative UI.** The frontend owns every pixel. The agent's
+only power is to *select a governed component from a fixed registry and fill it
+with typed data*. It cannot emit HTML, cannot emit a markdown table, cannot emit
+free prose containing a number. If no component fits the answer shape, the
+correct behaviour is refusal — `Unrenderable` — not improvisation.
+
+`api/tests/test_answer_components.py` enforces this: a digit-bearing string
+literal in an answer component fails the build.
+
+### Second instinct: stream the text. Deleted.
+
+Streaming is the single most recognisable "this is an LLM" tell of the era, and
+it is worse than decorative here — it implies the system is *composing* an
+answer, when what it is actually doing is resolving a governed metric and
+executing a parameterised query. The animation would misrepresent the
+architecture.
+
+**Changed to:** the component mounts once, on a 220ms rise. **Numbers do not
+count up.** A counting animation makes a police figure read like a game score.
+
+### Third instinct: a progress bar. Deleted, and replaced with something better.
+
+A progress bar during agent work would need an invented percentage, and an
+invented percentage is a small lie repeated every query.
+
+**Changed to the resolution strip** — a single line showing *what the system
+understood*: `metric · jurisdiction · window · language`, tokens appearing 80ms
+apart. This is not a loading state. It is the parse, shown before the query
+runs, so an officer can hit Escape on a misread. It converts dead time into the
+most useful two seconds in the interaction.
+
+It is also the only place `--accent` appears as text, so brass reads as the
+system's own voice and nothing competes with it.
+
+### What I kept
+
+The ruled-row vernacular. The thread rail is a **case-diary turn ledger**, the
+same primitive as the Breach Horizon and the Evidence Ledger. There is one
+design system in this product, and the conversation reads as diary entries
+rather than messages.
+
+## PASS 2 — THE ARCHITECTURE, AND WHY IT IS THE ARGUMENT
+
+**Three zones, fixed.** Thread rail 280px · answer stage · provenance rail 340px.
+One answer visible at full fidelity with its evidence beside it.
+
+An investigator does not want a transcript. They want the current answer and
+what backs it. A scroll of bubbles buries the answer under the conversation
+*about* the answer.
+
+**The registry is the accountability layer**, not decoration on a working model:
+
+| Component | Selected when |
+|---|---|
+| `ScalarAnswer` | one number + unit + denominator + interval |
+| `LedgerTable` | rows of cases; ruled, mono, sortable |
+| `Refusal` | what cannot be answered + nearest answerable |
+| `Clarification` | 2–4 selectable chips, each a valid next turn |
+| `Disagreement` | VER conflict: both derivations, neither chosen |
+| `Unrenderable` | no component fits — decline rather than improvise |
+
+**`ScalarAnswer` renders exactly five things and refuses a sixth:** the number
+at 40px JetBrains Mono (the largest type anywhere in YELDA — the hierarchy of
+the whole system points at the answer), what it measures in docket treatment,
+the denominator when the metric is a rate, the interval as a **hairline bracket**
+rather than a `±` because the propagated interval is asymmetric, and one brass
+affordance opening provenance.
+
+**Motion budget, total:** resolution-strip stagger, agent-row appends,
+component rise, verification glyph. Nothing else moves.
+
+**Shimmer is reserved for AI computation.** Plain data loading uses a static
+placeholder, so a reader can tell a working model from a query in flight.
+
+## THE CHANEL PASS
+
+| Screen | Removed |
+|---|---|
+| Answer stage | The question, repeated above the answer. It is already the selected row in the thread rail; repeating it is a chat-column habit with no purpose here. |
+| Thread rail | Timestamps per turn. The turn number is the ordering; a clock time adds noise an officer never reads. |
+| Provenance rail | The close button. `⌘\` and the collapsed edge tab are enough, and the rail is the argument — it should not invite dismissal. |
+| Refusal | The word "Sorry". Refusal is a designed state, not an apology. |
+| Input bar | The character counter. Nobody has ever been helped by one. |

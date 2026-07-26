@@ -15,6 +15,7 @@ import { Docket } from "./primitives";
 
 const NAV = [
   { href: "/", label: "Breach Horizon", hint: "S1" },
+  { href: "/ask", label: "Ask", hint: "S0" },
   { href: "/audit", label: "Audit & Rules", hint: "S11" },
 ];
 

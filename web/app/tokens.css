@@ -366,3 +366,73 @@ a:hover { color: var(--accent-hover); }
 .hairline-t { border-top: 1px solid var(--rule-hairline); }
 .hairline-b { border-bottom: 1px solid var(--rule-hairline); }
 .hairline-r { border-right: 1px solid var(--rule-margin); }
+
+/* ==========================================================================
+   CONVERSATIONAL SURFACE
+   Four lifecycle animations, and no fifth. Everything else is state change.
+   ========================================================================== */
+
+/* 3.1 RESOLVING — parse tokens appear 80ms apart. Not a loading state:
+       the system showing its reading so a misread can be caught early. */
+@keyframes token-in {
+  from { opacity: 0; transform: translateX(-3px); }
+  to   { opacity: 1; transform: none; }
+}
+.token-in { animation: token-in 120ms var(--ease) both; }
+
+/* 3.3 SETTLED — the component rises once. Numbers never count up. */
+@keyframes answer-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.answer-rise { animation: answer-rise 220ms var(--ease) both; }
+
+/* 3.4 VERIFIED / DISPUTED — settles once. No pulse. */
+@keyframes glyph-settle {
+  from { opacity: 0; transform: scale(0.9); }
+  to   { opacity: 1; transform: none; }
+}
+.glyph-settle { animation: glyph-settle 200ms var(--ease) both; }
+
+/* Shimmer is RESERVED for AI computation. Plain data loading uses .skeleton,
+   which is static — so a reader can tell whether a model is working or a query
+   is merely in flight. */
+@keyframes shimmer {
+  from { background-position: -180px 0; }
+  to   { background-position: 180px 0; }
+}
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--rule-hairline) 0%,
+    var(--rule-subtle) 50%,
+    var(--rule-hairline) 100%);
+  background-size: 360px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.skeleton { background: var(--rule-hairline); }
+
+@media (prefers-reduced-motion: reduce) {
+  .token-in, .answer-rise, .glyph-settle { animation-duration: 0.001ms !important; }
+  .shimmer { animation: none; background: var(--rule-hairline); }
+}
+
+/* --- input bar entity chips: endorsement stamps inside the field --------- */
+.entity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-chip);
+  font-family: var(--font-data);
+  font-size: var(--text-11);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  background: var(--surface-active);
+  transform: rotate(-1.5deg);
+  white-space: nowrap;
+}
+.entity-chip[data-kind="metric"] { color: var(--accent); border-color: var(--accent); }
+.hairline-l { border-left: 1px solid var(--rule-margin); }
