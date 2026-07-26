@@ -376,9 +376,83 @@ def seed(db_path=None, fir_count: int = FIR_COUNT, verbose: bool = True) -> None
     )
     conn.commit()
 
+    _seed_population(conn, rng, verbose)
+
     if verbose:
         _report(conn)
     conn.close()
+
+
+def _seed_population(conn, rng, verbose: bool) -> None:
+    """Modelled residential population per 500m cell.
+
+    SYNTHETIC. Shaped like GHS-POP R2023A and WorldPop Global 2 but ingested
+    from neither — see DECISIONS.md D-26. The structure that matters is:
+
+      * density decays from a station centroid, as settlement actually does;
+      * urban stations carry more built-up surface than district ones;
+      * the two model estimates DISAGREE, with divergence deliberately larger
+        in low-density and rapidly-changing cells, which is where the published
+        literature says gridded population is least reliable.
+
+    That last property is the point. A demo where two population models agree
+    everywhere teaches the wrong lesson about what this data is.
+    """
+    from .population import (
+        CELL_DEGREES, DEFAULT_ERROR_BAND_PCT, DIVERGENCE_THRESHOLD_PCT,
+        classify_urbanisation,
+    )
+
+    rows = []
+    cid = 0
+    for st_id, st in enumerate(ref.STATIONS, start=1):
+        _, _, _, district, _, _, _, lat0, lon0 = st
+        is_metro = district == "Bengaluru City"
+        # ~7x7 cells of 500m around each station centroid.
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                lat = round((lat0 + dy * CELL_DEGREES) / CELL_DEGREES) * CELL_DEGREES
+                lon = round((lon0 + dx * CELL_DEGREES) / CELL_DEGREES) * CELL_DEGREES
+                dist = (dx * dx + dy * dy) ** 0.5
+
+                peak = 4200 if is_metro else 1600
+                density = peak * (2.718 ** (-0.42 * dist))
+                true_pop = max(25.0, density * rng.uniform(0.72, 1.28))
+
+                # Divergence grows as density falls: gridded population is least
+                # reliable exactly where there is least of it.
+                spread = 0.06 + 0.30 * (1.0 - min(true_pop / peak, 1.0))
+                a = true_pop * rng.uniform(1 - spread, 1 + spread)
+                b = true_pop * rng.uniform(1 - spread, 1 + spread)
+                mean = (a + b) / 2.0
+                divergence = 100.0 * abs(a - b) / mean if mean > 0 else 0.0
+                confidence = "low" if divergence > DIVERGENCE_THRESHOLD_PCT else "high"
+                # A low-confidence cell carries a wider band, not just a label.
+                band = DEFAULT_ERROR_BAND_PCT * (1.6 if confidence == "low" else 1.0)
+
+                built = min(250_000.0, mean * rng.uniform(22, 42))
+                growth = rng.choice([1.0, 1.05, 1.12, 1.45, 1.9]) if is_metro \
+                    else rng.choice([1.0, 1.02, 1.08, 1.6])
+                built_prev = built / growth
+
+                cid += 1
+                rows.append((
+                    cid, lat, lon, 500, st_id,
+                    round(a, 1), round(b, 1), round(mean, 1),
+                    round(divergence, 2), confidence, round(band, 1),
+                    round(built, 1), round(built_prev, 1),
+                    2015 if built_prev > 40_000 else 2025,
+                    classify_urbanisation(built, built_prev),
+                    2025, "synthetic",
+                ))
+
+    conn.executemany(
+        "INSERT OR REPLACE INTO population_cell VALUES "
+        "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    conn.commit()
+    if verbose:
+        low = sum(1 for r in rows if r[9] == "low")
+        print(f"    population cells    {len(rows):>8,}  ({low} low-confidence)")
 
 
 def _report(conn) -> None:

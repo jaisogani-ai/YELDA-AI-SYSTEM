@@ -151,12 +151,20 @@ def test_no_metric_is_grained_on_a_person():
     """No governed metric may have a person as its grain or dimension."""
     layer = load_layer()
     for metric in layer["metrics"]:
-        assert metric["grain"] in {"case", "deadline", "artefact", "link", "station"}, \
-            f"{metric['name']} has grain {metric['grain']}"
+        # Allow-list, not a block-list: a new grain must be added here
+        # deliberately, so "person" can never arrive by accident.
+        assert metric["grain"] in {
+            "case", "deadline", "artefact", "link", "station", "cell",
+        }, f"{metric['name']} has grain {metric['grain']}"
         assert not SCORE_WORDS.search(metric["name"]), metric["name"]
         for dim in metric.get("dimensions") or []:
             assert "person" not in dim and "accused" not in dim, \
                 f"{metric['name']} may be sliced by {dim}"
+        # A denominator must be a place-count, never a person-count.
+        denom = metric.get("denominator")
+        if denom and denom != "self":
+            assert "person" not in denom and "offender" not in denom, \
+                f"{metric['name']} normalises by a person denominator"
 
 
 def test_no_dimension_exposes_a_person(conn):

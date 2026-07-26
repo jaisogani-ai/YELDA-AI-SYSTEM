@@ -451,3 +451,81 @@ and have no front end. The Phase 1 UI still runs and is unaffected.
 Ranked by what I would build next: voice (PS1-explicit, currently a hard gap),
 then the conversation UI (the API work is done and unusable without it), then
 satellite adapters.
+
+---
+
+# PHASE 3 — PART 0
+
+## D-26 · Every mappable metric is a rate, enforced by a lint rule
+
+**The correction.** A crime count encodes where police *record*, not where crime
+*happens*. Over-policed areas generate more records, are flagged high-risk, and
+receive more patrols. Mapping a count and calling it a hotspot closes that loop.
+
+**What is enforced.** `yelda.semantic.validate` fails the build if a metric
+declared mappable carries no population denominator and no minimum-denominator
+floor. Every count metric now declares `mappable: false` explicitly.
+
+**The distinction that matters is MAPPABLE, not spatial.** A table of counts by
+station is legitimate and necessary — an SHO needs their raw caseload. What is
+dangerous is *shading an area* by a count, because area shading reads as
+intensity, and intensity read from a count is a claim about where crime IS
+rather than where it is RECORDED. So any metric may be grouped by station; only
+a metric with a denominator may be mapped. Two tests enforce it, including one
+that poisons the layer with a mappable count and asserts validation catches it.
+
+**What it changes, concretely.** In the synthetic data, Bengaluru City ranks
+**#1 of 9 by raw count (6,681 cases) and #9 of 9 by rate per 1,000 modelled
+residents**. Those are opposite conclusions from the same data. The rate is the
+defensible one.
+
+## D-27 · Population is modelled, and the field is named so
+
+Satellites cannot count people. Gridded population is a regression of building
+footprint, height, land use and night-lights against census totals, ±15–30% at
+sub-district level.
+
+- The column is `pop_modelled`, never `population`. The payload key is
+  `population_modelled` and a bare `population` key is asserted absent, because
+  it invites reading a model as an observation.
+- Every rate carries an interval combining the ±25% denominator band with
+  Poisson error on the count. The interval is **asymmetric** — a population
+  underestimate inflates the rate, so the bounds cross when inverted.
+- Cells under 200 modelled residents are suppressed entirely. Small denominators
+  manufacture spurious hot cells, and a hot cell drives patrol allocation.
+- There is no function anywhere returning live occupancy, crowd size or
+  headcount, and a test greps for the concept by name.
+
+## D-28 · Two population models are carried, and disagreement is shown
+
+Each cell holds two independent estimates. Divergence above 25% marks the cell
+low-confidence **and widens its error band** — not just a label, a wider
+interval. 247 of 989 synthetic cells are low-confidence by construction, because
+a demo where two population models always agree teaches the wrong lesson about
+what this data is.
+
+Divergence is deliberately larger in low-density cells, which is where the
+published literature says gridded population is least reliable.
+
+## D-29 · Protected attributes may measure equity, never predict crime
+
+`validate` R2 blocks any metric referencing caste, religion or community unless
+it declares `role: equity_measure`. SC/ST population share is legitimate for
+measuring **disparity in police response** — chargesheet-rate gaps across
+jurisdictions — and illegitimate as a crime predictor. The distinction is the
+declared role, and both the block and the permitted case have tests.
+
+## D-30 · What Part 0 did NOT do
+
+**No real data was ingested.** GHS-POP R2023A, WorldPop Global 2, GHS-BUILT-S2
+and SHRUG are all multi-GB downloads requiring the user's authorisation. The
+population layer is **synthetic**, shaped like those sources — 500m cells, two
+diverging estimates, built-up surface deltas across epochs — but ingested from
+none of them. Every row carries `source: synthetic`.
+
+The arithmetic, the suppression floor, the interval propagation, the divergence
+handling and the lint rule are all real and will operate unchanged on real
+layers. The numbers are not.
+
+Phase 3 Parts 1–8 beyond this (SHRUG join, Hawkes forecasting, financial motifs,
+T8–T10 eval tiers) are **not built**. Phase 4 is not started.

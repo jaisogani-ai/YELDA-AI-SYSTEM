@@ -192,6 +192,17 @@ dimensions:
     synonyms_en: [month, by month, monthly, per month]
     synonyms_kn: [ಮಾಸಿಕ, ತಿಂಗಳವಾರು]
 
+  - name: urbanisation_class
+    sql: population_cell.urbanisation_class
+    join: []
+    synonyms_en: [urbanisation class, settlement type, urban rural, growth class]
+    synonyms_kn: [ನಗರೀಕರಣ ವರ್ಗ, ವಸಾಹತು ಪ್ರಕಾರ]
+    values:
+      stable_rural: [rural, village, ಗ್ರಾಮೀಣ]
+      rapid_growth: [rapidly growing, fast growing, ವೇಗದ ಬೆಳವಣಿಗೆ]
+      stable_urban: [urban, city, ನಗರ]
+      densifying: [densifying, infill, ದಟ್ಟಣೆ]
+
   - name: artefact_code
     sql: evidence_artefact.artefact_code
     join: [fir_artefact]
@@ -206,7 +217,15 @@ metrics:
 
   # --- volume ------------------------------------------------------------
 
+  # Counts below are TABULAR ONLY. mappable: false is enforced by
+  # yelda.semantic.validate R1 and by tests/test_rate_metrics.py, which asserts
+  # no choropleth can bind to them. They may be grouped by station — an SHO
+  # needs their raw caseload — but never shaded onto a map, because area
+  # shading reads as intensity and intensity from a count is a claim about
+  # where crime IS rather than where it is RECORDED.
+
   - name: cases.registered
+    mappable: false
     label: Cases registered
     label_kn: ದಾಖಲಾದ ಪ್ರಕರಣಗಳು
     owner: "Crime Records Bureau"
@@ -223,6 +242,7 @@ metrics:
     caveat: "Counts FIRs registered, not incidents. One incident may produce more than one FIR."
 
   - name: cases.pending
+    mappable: false
     label: Cases under investigation
     label_kn: ತನಿಖೆಯಲ್ಲಿರುವ ಪ್ರಕರಣಗಳು
     owner: "Crime Records Bureau"
@@ -239,6 +259,7 @@ metrics:
     caveat: "Pending means not yet chargesheeted. It does not mean inactive."
 
   - name: cases.chargesheeted
+    mappable: false
     label: Cases chargesheeted
     label_kn: ಆರೋಪಪಟ್ಟಿ ಸಲ್ಲಿಸಿದ ಪ್ರಕರಣಗಳು
     owner: "Crime Records Bureau"
@@ -255,6 +276,7 @@ metrics:
     caveat: "Includes cases that have since moved to trial or disposal."
 
   - name: cases.disposed
+    mappable: false
     label: Cases disposed by court
     label_kn: ನ್ಯಾಯಾಲಯದಿಂದ ವಿಲೇವಾರಿಯಾದ ಪ್ರಕರಣಗಳು
     owner: "Prosecution Wing"
@@ -272,6 +294,7 @@ metrics:
   # --- outcome -----------------------------------------------------------
 
   - name: cases.convicted
+    mappable: false
     label: Convictions
     label_kn: ಶಿಕ್ಷೆಯಾದ ಪ್ರಕರಣಗಳು
     owner: "Prosecution Wing"
@@ -286,6 +309,7 @@ metrics:
     caveat: "Conviction of at least one accused. Partial convictions count once."
 
   - name: cases.acquitted
+    mappable: false
     label: Acquittals
     label_kn: ಖುಲಾಸೆಯಾದ ಪ್ರಕರಣಗಳು
     owner: "Prosecution Wing"
@@ -300,6 +324,7 @@ metrics:
     caveat: "Acquittal at trial court. Appeals are not reflected."
 
   - name: rate.conviction
+    mappable: false
     label: Conviction rate
     label_kn: ಶಿಕ್ಷೆ ಪ್ರಮಾಣ
     owner: "Prosecution Wing"
@@ -315,6 +340,7 @@ metrics:
     caveat: "Denominator is cases disposed, not cases registered. Karnataka's reported rate for crimes against women is under 10 percent."
 
   - name: rate.acquittal
+    mappable: false
     label: Acquittal rate
     label_kn: ಖುಲಾಸೆ ಪ್ರಮಾಣ
     owner: "Prosecution Wing"
@@ -332,6 +358,7 @@ metrics:
   # --- E1 clocks ---------------------------------------------------------
 
   - name: clocks.breached
+    mappable: false
     label: Breached statutory deadlines
     label_kn: ಉಲ್ಲಂಘನೆಯಾದ ಕಾಲಮಿತಿಗಳು
     owner: "Legal Cell, DGP Office"
@@ -347,6 +374,7 @@ metrics:
     caveat: "A breached chargesheet clock creates an absolute right to default bail under BNSS 187(2)."
 
   - name: clocks.due_soon
+    mappable: false
     label: Deadlines due within window
     label_kn: ಸಮೀಪಿಸುತ್ತಿರುವ ಗಡುವುಗಳು
     owner: "Legal Cell, DGP Office"
@@ -362,6 +390,7 @@ metrics:
     caveat: "Effective deadline accounts for court working days and the e-filing cutoff, so it may fall earlier than the statutory date."
 
   - name: cases.at_risk
+    mappable: false
     label: Cases with a live deadline inside 14 days
     label_kn: ೧೪ ದಿನಗಳಲ್ಲಿ ಗಡುವಿರುವ ಪ್ರಕರಣಗಳು
     owner: "Legal Cell, DGP Office"
@@ -379,6 +408,7 @@ metrics:
   # --- E2 evidence -------------------------------------------------------
 
   - name: evidence.gaps
+    mappable: false
     label: Missing mandated artefacts
     label_kn: ಕಾಣೆಯಾದ ಕಡ್ಡಾಯ ಸಾಕ್ಷ್ಯಗಳು
     owner: "Crime Records Bureau"
@@ -393,6 +423,7 @@ metrics:
     caveat: "Lists artefacts a statute requires and the file does not contain. It is a work list, never a prediction of case outcome."
 
   - name: cases.with_gaps
+    mappable: false
     label: Cases with at least one missing artefact
     label_kn: ಕನಿಷ್ಠ ಒಂದು ಸಾಕ್ಷ್ಯ ಕಾಣೆಯಾದ ಪ್ರಕರಣಗಳು
     owner: "Crime Records Bureau"
@@ -406,6 +437,7 @@ metrics:
     caveat: "Cases are never ranked by gap count. Sort order is deadline proximity only."
 
   - name: evidence.completeness
+    mappable: false
     label: Artefact completeness
     label_kn: ಸಾಕ್ಷ್ಯ ಪೂರ್ಣತೆ
     owner: "Crime Records Bureau"
@@ -422,6 +454,7 @@ metrics:
   # --- E3 linkage --------------------------------------------------------
 
   - name: links.count
+    mappable: false
     label: Linked case pairs
     label_kn: ಸಂಬಂಧಿತ ಪ್ರಕರಣ ಜೋಡಿಗಳು
     owner: "Crime Records Bureau"
@@ -438,6 +471,7 @@ metrics:
   # --- establishment -----------------------------------------------------
 
   - name: station.vacancy_rate
+    mappable: false
     label: Vacancy rate
     label_kn: ಖಾಲಿ ಹುದ್ದೆ ಪ್ರಮಾಣ
     owner: "Establishment Section"
@@ -452,6 +486,7 @@ metrics:
     caveat: "Shown beside any evidence-gap figure so that under-resourcing is legible as a cause rather than read as neglect."
 
   - name: workload.per_io
+    mappable: false
     label: Cases per investigating officer
     label_kn: ಪ್ರತಿ ತನಿಖಾಧಿಕಾರಿಗೆ ಪ್ರಕರಣಗಳು
     owner: "Establishment Section"
@@ -465,9 +500,80 @@ metrics:
     synonyms_kn: [ಕೆಲಸದ ಹೊರೆ, ಪ್ರತಿ ಅಧಿಕಾರಿಗೆ ಪ್ರಕರಣ]
     caveat: "Counts open cases only, against officers currently carrying at least one."
 
+  # --- SPATIAL RATES ------------------------------------------------------
+  #
+  # EVERY metric marked `spatial: true` MUST declare a `denominator`.
+  # `yelda.semantic.validate` fails the build otherwise, and
+  # tests/test_rate_metrics.py runs it in CI.
+  #
+  # A spatial crime COUNT is not a neutral measurement. It encodes where police
+  # record, not where crime happens: over-policed areas generate more records,
+  # are flagged high-risk, and receive more patrols. Rates against a population
+  # denominator break that loop. Raw counts remain available per cell, but the
+  # semantic layer refuses to expose one as a mappable headline figure.
+
+  - name: rate.crime_per_1000
+    label: Crime rate per 1,000 residents
+    label_kn: ಪ್ರತಿ ೧೦೦೦ ನಿವಾಸಿಗಳಿಗೆ ಅಪರಾಧ ಪ್ರಮಾಣ
+    owner: "Crime Records Bureau"
+    aggregation: rate
+    kind: rate
+    spatial: true
+    denominator: population.modelled
+    denominator_label: modelled residential population
+    min_denominator: 200
+    sql: "NULL"                     # computed in yelda.population, not in SQL
+    computed_by: "yelda.population.cell_rates"
+    base: population_cell
+    grain: cell
+    unit: per_1000
+    dimensions: [station, district, division, offence_class, urbanisation_class]
+    synonyms_en: [crime rate, rate per 1000, crime per capita, normalised crime,
+      population adjusted crime, crime density per resident]
+    synonyms_kn: [ಅಪರಾಧ ಪ್ರಮಾಣ, ಪ್ರತಿ ಸಾವಿರಕ್ಕೆ ಅಪರಾಧ, ಜನಸಂಖ್ಯೆಗೆ ಅನುಗುಣವಾಗಿ]
+    synonyms_jargon: [per capita crime, normalised rate]
+    caveat: "Incidents per 1,000 MODELLED residents. Population is a model output, not an observation, with a ±25% error band at sub-district level. Cells under 200 modelled residents are suppressed. Interval combines denominator error with Poisson uncertainty on the count."
+
+  - name: population.modelled
+    label: Modelled residential population
+    label_kn: ಅಂದಾಜು ವಸತಿ ಜನಸಂಖ್ಯೆ
+    owner: "Crime Records Bureau"
+    aggregation: sum
+    kind: denominator
+    spatial: true
+    denominator: self
+    sql: "SUM(population_cell.pop_modelled)"
+    base: population_cell
+    grain: cell
+    unit: residents
+    dimensions: [station, district, division, urbanisation_class]
+    synonyms_en: [population, modelled population, residents, how many people live]
+    synonyms_kn: [ಜನಸಂಖ್ಯೆ, ಅಂದಾಜು ಜನಸಂಖ್ಯೆ, ನಿವಾಸಿಗಳು]
+    caveat: "MODELLED, not observed. Satellites cannot count people; this is a regression of building footprint, height, land use and night-lights against census totals, ±25% at sub-district level. This system has no live-occupancy capability and never reports how many people are present now."
+
+  - name: urbanisation.growth_rate
+    label: Built-up surface growth
+    label_kn: ನಿರ್ಮಿತ ಪ್ರದೇಶ ಬೆಳವಣಿಗೆ
+    owner: "Revenue Liaison Cell"
+    aggregation: ratio
+    kind: rate
+    spatial: true
+    denominator: population.modelled
+    min_denominator: 200
+    sql: "ROUND(100.0 * (SUM(population_cell.built_up_sqm) - SUM(population_cell.built_up_prev_sqm)) / NULLIF(SUM(population_cell.built_up_prev_sqm),0), 1)"
+    base: population_cell
+    grain: cell
+    unit: percent
+    dimensions: [station, district, division, urbanisation_class]
+    synonyms_en: [urbanisation, built up growth, urban growth, construction growth,
+      how fast is it growing]
+    synonyms_kn: [ನಗರೀಕರಣ, ನಿರ್ಮಿತ ಬೆಳವಣಿಗೆ]
+    caveat: "Built-up surface delta between GHSL-style epochs. Association with crime rate is reported without any causal claim; reporting propensity and station capacity are not held constant."
+
   # --- E4 geo ------------------------------------------------------------
 
   - name: geo.observations
+    mappable: false
     label: Satellite change observations
     label_kn: ಉಪಗ್ರಹ ಬದಲಾವಣೆ ವೀಕ್ಷಣೆಗಳು
     owner: "Revenue Liaison Cell"

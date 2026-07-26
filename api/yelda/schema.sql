@@ -326,3 +326,45 @@ BEFORE UPDATE ON agent_chain
 BEGIN
     SELECT RAISE(ABORT, 'agent_chain is append-only');
 END;
+
+-- ---------------------------------------------------------------------------
+-- Modelled residential population, per 500m analysis cell.
+--
+-- SATELLITES CANNOT COUNT PEOPLE. Every value here is a MODEL output — building
+-- footprints, height, land use and night-lights regressed against census
+-- totals — with typical accuracy of ±15-30% at sub-district level. The column
+-- is named `pop_modelled` rather than `population` so that nothing downstream
+-- can refer to it as an observation by accident.
+--
+-- Two independent estimates are stored rather than one. Where they disagree by
+-- more than the divergence threshold the cell is marked low-confidence and the
+-- UI says so. Disagreement between two models is information, not noise to be
+-- averaged away.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE population_cell (
+    id                  INTEGER PRIMARY KEY,
+    cell_lat            REAL NOT NULL,      -- cell centroid
+    cell_lon            REAL NOT NULL,
+    cell_size_m         INTEGER NOT NULL DEFAULT 500,
+    station_id          INTEGER REFERENCES station(id),
+
+    pop_primary         REAL NOT NULL,      -- GHS-POP-shaped estimate
+    pop_secondary       REAL NOT NULL,      -- WorldPop-shaped estimate
+    pop_modelled        REAL NOT NULL,      -- the value used, mean of the two
+    divergence_pct      REAL NOT NULL,      -- |a-b| / mean, as a percentage
+    confidence          TEXT NOT NULL,      -- high / low
+    error_band_pct      REAL NOT NULL,      -- ±, drives every rate interval
+
+    built_up_sqm        REAL NOT NULL DEFAULT 0,
+    built_up_prev_sqm   REAL NOT NULL DEFAULT 0,
+    settlement_epoch    INTEGER,            -- first epoch above built-up threshold
+    urbanisation_class  TEXT NOT NULL,      -- stable_rural/rapid_growth/stable_urban/densifying
+
+    epoch               INTEGER NOT NULL DEFAULT 2025,
+    source              TEXT NOT NULL DEFAULT 'synthetic',
+    UNIQUE (cell_lat, cell_lon, epoch)
+);
+
+CREATE INDEX idx_popcell_station ON population_cell(station_id);
+CREATE INDEX idx_popcell_conf ON population_cell(confidence);

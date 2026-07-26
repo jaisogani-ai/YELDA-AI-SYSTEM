@@ -17,7 +17,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import agents as agent_mod
-from . import brief, conversation as conv, geo_aggregate, provenance
+from . import brief, conversation as conv, geo_aggregate, population, provenance
+from .semantic import validate as semantic_validate
 from .answer.builder import build_answer
 from .audit import log as audit
 from .db import connect, connect_ro, fetch_all, fetch_one
@@ -853,3 +854,31 @@ def geo_density(offence_class: str | None = None, since: str | None = None,
 def governance_retention() -> dict:
     """Retention policy per data class, with basis and accountable owner."""
     return provenance.policy_report()
+
+
+@app.get("/rates/cells")
+def rate_cells(offence_class: str | None = None, since: str | None = None,
+               conn=Depends(get_conn)) -> dict:
+    """Crime rate per 500m cell. The only mappable spatial figure."""
+    return population.cell_rates(conn, offence_class=offence_class, since=since)
+
+
+@app.get("/rates/by/{dimension}")
+def rate_by(dimension: str, offence_class: str | None = None,
+            conn=Depends(get_conn)) -> dict:
+    try:
+        return population.rate_by_dimension(conn, dimension, offence_class)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/rates/urbanisation")
+def rate_urbanisation(conn=Depends(get_conn)) -> dict:
+    """Crime rate by urbanisation class — the analysis PS1 §4 asks for."""
+    return population.urbanisation_correlation(conn)
+
+
+@app.get("/governance/semantic-layer")
+def governance_semantic_layer() -> dict:
+    """Semantic-layer validation, exposed so the rules are checkable live."""
+    return semantic_validate.report()
