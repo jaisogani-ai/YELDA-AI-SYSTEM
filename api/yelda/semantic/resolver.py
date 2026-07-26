@@ -351,6 +351,16 @@ def _phrase_hits(q: str, phrases: list[tuple]) -> list[tuple]:
     return hits
 
 
+# Dimensions that express the same thing at different granularity. A turn that
+# names any one of them replaces an inherited member of the group rather than
+# intersecting with it.
+_PLACE_DIMENSIONS = {"station", "district", "division"}
+
+
+def _scope_family(dimension: str) -> str:
+    return "place" if dimension in _PLACE_DIMENSIONS else dimension
+
+
 def resolve_stations(question: str, station_names: list[dict]) -> list[Filter]:
     """Resolve a place name to a station OR a district filter.
 
@@ -561,9 +571,16 @@ def resolve(
         # Carry forward every previous filter whose dimension the new turn did
         # not itself mention. "And Belagavi?" replaces the station and keeps the
         # time window; it does not silently keep the old station too.
-        new_dims = {f.dimension for f in filters}
+        #
+        # Station and district are ONE scope, not two dimensions. Keying on the
+        # exact dimension name meant "and Belagavi?" (district) followed by
+        # "and Devaraja?" (a station in Mysuru) produced
+        # station=Devaraja AND district=Belagavi — a contradiction that returns
+        # 0 and renders as a confident VALUE. The officer asks about Devaraja
+        # and is told zero. Naming any place must replace the previous place.
+        new_dims = {_scope_family(f.dimension) for f in filters}
         for cf in context_filters:
-            if cf.dimension not in new_dims:
+            if _scope_family(cf.dimension) not in new_dims:
                 filters.append(cf)
 
     m = re.search(r"\btop (\d+)\b", q)

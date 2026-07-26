@@ -172,8 +172,8 @@ API keys  none  ·  Internet  none  ·  LLM SDKs  none  ·  p95  83ms
 > Three hundred and thirty bilingual questions across seven tiers, split into a
 > tuned dev set and a frozen holdout. We report the holdout: ninety-eight point
 > two percent, not the inflated ninety-nine point five. Language parity one
-> point zero, zero over-refusal, all four mutations detected, one hundred and
-> eighty-six tests passing.
+> point zero, zero over-refusal, all four mutations detected, two hundred and
+> twenty-one tests passing.
 
 **Screen** — the CSV upload validates, then commits; new cases appear on the
 Breach Horizon with derived BNSS deadlines and an `uploaded` label.
@@ -209,7 +209,7 @@ Breach Horizon, full width, still.
 4. **Do not cut the synthetic-data strip out of frame** to make a shot cleaner.
    Being caught hiding it costs more than every other second of the video.
 5. **Figures to say aloud, and only these**: 92% · 3.44% · 311 of 468 · 62
-   minutes · ~400,000 (Chicago) · 98.2% holdout · 83ms · 186 tests. Anything
+   minutes · ~400,000 (Chicago) · 98.2% holdout · 83ms · 221 tests. Anything
    else in the docs needs re-sourcing before it is spoken — see `RESEARCH.md`
    §10.
 6. If you must lose fifteen seconds, cut the CSV ingest at 2:44 — not the

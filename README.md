@@ -103,7 +103,7 @@ semantic layer.
 | T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
 
 Language parity 1.00 · over-refusal 0% · p95 83ms · **4/4 mutations detected** ·
-**186 tests pass**
+**221 tests pass**
 
 **Read this honestly.** The gold set is author-written, so the holdout is frozen
 but not independent. KSP-officer-authored questions are the required next step

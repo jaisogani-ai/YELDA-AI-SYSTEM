@@ -48,8 +48,14 @@ from typing import Protocol
 from .resolver import load_layer
 
 # Small, fast, and bounded. This is a vocabulary lookup, not a reasoning task:
-# thinking is omitted and effort is low so a station terminal does not wait.
-MODEL = "claude-opus-4-8"
+# thinking is disabled and effort is low so a station terminal does not wait.
+#
+# Thinking must be disabled EXPLICITLY. On this model an omitted `thinking`
+# field runs adaptive thinking, and `max_tokens` caps thinking plus output
+# together — 256 tokens of reasoning would consume the whole budget and return
+# a truncated response with no `rephrased` field, silently degrading socket ①
+# to a no-op on every call.
+MODEL = "claude-sonnet-5"
 MAX_TOKENS = 256
 # A hung inference call must never wedge a police query. One attempt, four
 # seconds, then the deterministic refusal is returned unchanged.
@@ -210,6 +216,7 @@ class ClaudeNormaliser:
             response = self._client.messages.create(
                 model=MODEL,
                 max_tokens=MAX_TOKENS,
+                thinking={"type": "disabled"},
                 output_config={
                     "effort": "low",
                     "format": {"type": "json_schema", "schema": _SCHEMA},

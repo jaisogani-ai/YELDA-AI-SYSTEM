@@ -81,17 +81,41 @@ def test_the_inherited_measure_is_the_one_from_the_previous_turn(client, convers
         )
 
 
-def test_a_follow_up_replaces_the_station_rather_than_adding_one(client, conversation):
-    """"And Belagavi?" narrows to Belagavi. It must not keep the old station."""
+def _place_filters(answer: dict) -> list[dict]:
+    return [f for f in (answer.get("compiled_query") or {}).get("filters", [])
+            if f["dimension"] in {"station", "district", "division"}]
+
+
+def test_a_follow_up_replaces_the_place_rather_than_adding_one(client, conversation):
+    """"And Belagavi?" narrows to Belagavi. It must not keep the old place."""
     _turn(client, conversation, "breached deadlines in Bengaluru")
     second = _turn(client, conversation, "and Belagavi?")
     if second["response_type"] != "VALUE":
-        pytest.skip("station not resolved in this corpus; nothing to assert")
-    stations = [f for f in second["compiled_query"]["filters"]
-                if f["dimension"] in {"station", "district"}]
-    assert len(stations) <= 1, (
-        f"follow-up accumulated {len(stations)} place filters; the answer would "
+        pytest.skip("place not resolved in this corpus; nothing to assert")
+    assert len(_place_filters(second)) <= 1, (
+        f"follow-up accumulated {_place_filters(second)}; the answer would "
         f"silently cover both places"
+    )
+
+
+def test_naming_a_station_replaces_an_inherited_district(client, conversation):
+    """Station and district are one scope, at two granularities.
+
+    Keying context carry-forward on the exact dimension name produced
+    station=Devaraja AND district=Belagavi — Devaraja is in Mysuru, so the
+    conjunction is unsatisfiable. It returned 0 and rendered as a confident
+    VALUE: the officer asked about Devaraja and was told zero.
+    """
+    _turn(client, conversation, "breached deadlines by station")
+    _turn(client, conversation, "and Belagavi?")
+    third = _turn(client, conversation, "and Devaraja?")
+    if third["response_type"] != "VALUE":
+        pytest.skip("station not resolved in this corpus; nothing to assert")
+
+    places = _place_filters(third)
+    assert len(places) == 1, f"contradictory place scope: {places}"
+    assert places[0]["value"] == "Devaraja", (
+        f"the turn named Devaraja but the answer is scoped to {places[0]['value']}"
     )
 
 

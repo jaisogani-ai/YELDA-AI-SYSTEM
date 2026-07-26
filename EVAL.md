@@ -1,6 +1,6 @@
 # EVAL.md
 
-Generated 2026-07-26T22:32:26 · 330 questions across seven tiers, English and Kannada.
+Generated 2026-07-26T23:26:35 · 330 questions across seven tiers, English and Kannada.
 
 > ## Holdout accuracy: **98.2%**
 > 
@@ -26,29 +26,29 @@ allowing a commit that stages the layer.
 
 | Tier | n | Accuracy | Target | Met | English | Kannada | Parity | p95 |
 |---|---:|---:|---:|:---:|---:|---:|---:|---:|
-| T1 | 20 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 76.1 ms |
-| T2 | 24 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 84.0 ms |
-| T3 | 18 | 100.0% | 70% | yes | 100% | 100% | 1.00 | 84.3 ms |
+| T1 | 20 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 83.3 ms |
+| T2 | 24 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 83.6 ms |
+| T3 | 18 | 100.0% | 70% | yes | 100% | 100% | 1.00 | 86.8 ms |
 | T4 | 18 | 100.0% | 90% | yes | 100% | 100% | 1.00 | 0.1 ms |
-| T5 | 14 | 85.7% | 85% | yes | 86% | 86% | 1.00 | 8.6 ms |
-| T6 | 10 | 100.0% | 80% | yes | 100% | 100% | 1.00 | 0.0 ms |
+| T5 | 14 | 85.7% | 85% | yes | 86% | 86% | 1.00 | 9.1 ms |
+| T6 | 10 | 100.0% | 80% | yes | 100% | 100% | 1.00 | 0.1 ms |
 | T7 | 10 | 100.0% | 100% | yes | 100% | 100% | 1.00 | 0.0 ms |
 
-**Holdout accuracy 98.2%** · over-refusal 0.0% (ceiling 8%) · p50 6.2 ms · p95 77.9 ms
+**Holdout accuracy 98.2%** · over-refusal 0.0% (ceiling 8%) · p50 6.5 ms · p95 81.8 ms
 
 ## Dev — tuned against, reported for completeness
 
 | Tier | n | Accuracy | Target | Met | English | Kannada | Parity | p95 |
 |---|---:|---:|---:|:---:|---:|---:|---:|---:|
-| T1 | 40 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 78.4 ms |
-| T2 | 46 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 79.0 ms |
-| T3 | 32 | 96.9% | 70% | yes | 100% | 94% | 0.94 | 83.6 ms |
+| T1 | 40 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 78.8 ms |
+| T2 | 46 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 80.9 ms |
+| T3 | 32 | 96.9% | 70% | yes | 100% | 94% | 0.94 | 91.1 ms |
 | T4 | 32 | 100.0% | 90% | yes | 100% | 100% | 1.00 | 0.1 ms |
-| T5 | 26 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 0.2 ms |
+| T5 | 26 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 0.4 ms |
 | T6 | 20 | 100.0% | 80% | yes | 100% | 100% | 1.00 | 0.0 ms |
 | T7 | 20 | 100.0% | 100% | yes | 100% | 100% | 1.00 | 0.0 ms |
 
-**Dev accuracy 99.5%** · over-refusal 0.7% · p50 6.0 ms · p95 78.3 ms
+**Dev accuracy 99.5%** · over-refusal 0.7% · p50 6.3 ms · p95 79.4 ms
 
 The dev-to-holdout gap is **+1.3 points**. A large positive gap is the signature of overfitting; a gap near zero means
 the layer generalises across the split.
