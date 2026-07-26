@@ -7,7 +7,7 @@ import { BreachHorizon } from "@/components/BreachHorizon";
 import { ProvenanceDrawer } from "@/components/ProvenanceDrawer";
 import { Shell } from "@/components/Shell";
 import { Docket, Notice, Panel, SyntheticStrip } from "@/components/primitives";
-import { get } from "@/lib/api";
+import { API, get } from "@/lib/api";
 import type { AnswerObject, Horizon } from "@/lib/api";
 
 export default function HomePage() {
@@ -22,7 +22,7 @@ export default function HomePage() {
     get<Horizon>(`/horizon?days=${days}&limit=140`)
       .then(setHorizon)
       .catch(() => setError(
-        "Couldn't reach the query service on port 8000."
+        `Couldn't reach the query service at ${API}.`
       ));
   }, [days]);
 
@@ -92,9 +92,10 @@ export default function HomePage() {
           {error && (
             <div style={{ padding: "var(--space-4)" }}>
               <Notice heading="Query service unavailable">
-                {error} Start it with{" "}
-                <code className="mono">uvicorn yelda.api:app --port 8000</code> from{" "}
-                <code className="mono">api/</code>.
+                {error}{" "}
+                {API.startsWith("http")
+                  ? <>Start it with <code className="mono">uvicorn yelda.api:app --port 8000</code> from <code className="mono">api/</code>.</>
+                  : <>The function may still be deploying, or <code className="mono">NEXT_PUBLIC_API</code> may point at the wrong path.</>}
               </Notice>
             </div>
           )}

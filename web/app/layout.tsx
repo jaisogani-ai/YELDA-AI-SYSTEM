@@ -27,7 +27,13 @@ const BOOT = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the BOOT script below stamps data-stage,
+    // data-density and data-grain onto <html> BEFORE React hydrates, so the
+    // server markup and the client DOM legitimately differ on those attributes.
+    // That is the point — the alternative is a visible flash of the wrong
+    // palette on a projector. The suppression is scoped to this one element and
+    // does not hide mismatches anywhere else in the tree.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
