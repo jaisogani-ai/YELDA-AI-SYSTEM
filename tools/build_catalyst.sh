@@ -54,14 +54,23 @@ PYCHECK
 echo "==> building the client"
 cd "$ROOT/web"
 if [ -d node_modules ]; then
-  if CATALYST_EXPORT=1 npx next build >/dev/null 2>&1 && [ -d out ]; then
+  # The build output is captured rather than discarded. Catalyst's build
+  # container runs this same export and fails the whole deploy on a type error,
+  # so a silent failure here is a deploy that breaks with no local warning.
+  BUILD_LOG="$(mktemp)"
+  if CATALYST_EXPORT=1 npx next build >"$BUILD_LOG" 2>&1 && [ -d out ]; then
     find "$ROOT/client" -mindepth 1 -not -name "client-package.json" \
          -exec rm -rf {} + 2>/dev/null || true
     cp -R out/. "$ROOT/client/"
     echo "    ok — $(find "$ROOT/client" -name '*.html' | wc -l | tr -d ' ') pages exported to client/"
+    rm -f "$BUILD_LOG"
   else
-    echo "    client export failed. The function deploys independently;"
-    echo "    fix the export or host the UI elsewhere."
+    echo "    client export FAILED — Catalyst runs this same build and will"
+    echo "    reject the deploy. Output follows:"
+    echo ""
+    sed 's/^/      /' "$BUILD_LOG"
+    rm -f "$BUILD_LOG"
+    exit 1
   fi
 else
   echo "    skipped (run npm install in web/ first)"

@@ -23,3 +23,4 @@ web/out/
 .env
 .env.*
 !.env.example
+*.tsbuildinfo

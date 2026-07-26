@@ -99,7 +99,13 @@ export function ProvenanceDrawer({
               </Block>
 
               <Block label="Access control">
-                <KV k="Scope" v={answer.compiled_query.rls_applied} wrap />
+                <KV k="Scope"
+                    v={typeof answer.compiled_query.rls_applied === "string"
+                        ? answer.compiled_query.rls_applied
+                        : answer.compiled_query.rls_applied
+                          ? "Applied — computed metric, scoped before aggregation"
+                          : "Not applied"}
+                    wrap />
                 <KV k="Row cap" v={String(answer.compiled_query.row_cap)} />
                 <KV k="Metric" v={answer.compiled_query.metrics_used.join(", ")} />
                 <KV k="Metric owner" v={answer.provenance.metric_owner ?? "—"} />

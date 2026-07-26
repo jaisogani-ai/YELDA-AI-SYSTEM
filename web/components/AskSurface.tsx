@@ -58,7 +58,12 @@ function tokensFor(q: string, a: AnswerObject | null): ResolvedToken[] {
       label: `${f.dimension}=${String(f.value)}`,
     });
   }
-  if (cq?.rls_applied) out.push({ kind: "jurisdiction", label: cq.rls_applied });
+  // Only the SQL path describes its RLS predicate. The computed-metric path
+  // sends `true`, which is not a label an officer can read, so it is dropped
+  // rather than rendered as a chip reading "true".
+  if (typeof cq?.rls_applied === "string" && cq.rls_applied) {
+    out.push({ kind: "jurisdiction", label: cq.rls_applied });
+  }
   out.push({ kind: "language", label: /[ಀ-೿]/.test(q) ? "KN" : "EN" });
   return out;
 }

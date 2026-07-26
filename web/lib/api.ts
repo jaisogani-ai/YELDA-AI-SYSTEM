@@ -58,6 +58,11 @@ export interface Horizon {
   case_count: number; mark_count: number; data_source: string;
 }
 
+/** One resolved filter, as surfaced by the compiler so the next turn can inherit it. */
+export interface CompiledFilter {
+  dimension: string; operator: string; value: unknown; source_phrase: string;
+}
+
 export interface AnswerObject {
   answer_id: string;
   response_type: "VALUE" | "REFUSAL" | "CLARIFICATION";
@@ -68,8 +73,14 @@ export interface AnswerObject {
   } | null;
   compiled_query: {
     dsl: string; sql_shape: string; param_count: number;
-    metrics_used: string[]; row_cap: number; rls_applied: string;
+    metrics_used: string[]; group_by: string[]; filters: CompiledFilter[];
+    row_cap: number;
+    // The SQL path sends a description of the row-level-security predicate;
+    // the computed-metric path (`answer/computed.describe`) sends `true`.
+    rls_applied: string | boolean;
     semantic_version: string;
+    /** Present only on computed metrics, which are not compiled to SQL. */
+    computed_by?: string;
   } | null;
   provenance: {
     fir_ids: string[]; fir_ids_truncated: boolean; tables_touched: string[];
@@ -80,6 +91,10 @@ export interface AnswerObject {
   refusal: {
     reason_code: string; explanation: string; matched_phrase: string | null;
     nearest_answerable: string[];
+  } | null;
+  clarification: {
+    reason_code: string; question: string; question_en: string;
+    question_kn: string; options: string[]; matched_phrase: string | null;
   } | null;
   caveat: string;
   audit_ref: string | null;
@@ -110,11 +125,22 @@ export interface EvidenceReport {
   disclaimer: string; data_source: string;
 }
 
+/** VER's independent re-derivation of one agent's claims. Never resolved, only surfaced. */
+export interface AgentVerification {
+  verdict: "agree" | "disagree" | "cannot-verify";
+  detail: string;
+}
+
 export interface AgentEntry {
   initials: string; name: string; step: string; read: string;
   concluded: string; citation: string; elapsed_ms: number;
   rule_weight: number; finding_count: number;
+  status: string;
+  /** The figures the agent asserted, which VER re-derives by an independent route. */
+  claims: Record<string, unknown>;
   tool_calls: Record<string, unknown>[];
+  contract: Record<string, unknown>;
+  verification: AgentVerification | null;
 }
 
 export function fmtDate(iso: string): string {
