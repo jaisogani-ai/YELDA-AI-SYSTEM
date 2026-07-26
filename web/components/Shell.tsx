@@ -62,7 +62,7 @@ export function Shell({
           </div>
           <div className="dim" style={{ fontSize: "var(--text-11)", marginTop: 5,
                                         lineHeight: 1.45 }}>
-            Investigation instrument<br />Karnataka State Police
+            AI Investigation OS<br />Karnataka State Police
           </div>
         </div>
 

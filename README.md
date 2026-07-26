@@ -1,31 +1,154 @@
-# YELDA
+# YELDA — AI Investigation OS
 
-**Investigation intelligence for Karnataka State Police.**
-Karnataka State Police Datathon 2026 · PS1 — Intelligent Conversational AI for KSP Crime Database
+**An operating system for criminal investigation, with a conversational surface.**
+Karnataka State Police Datathon 2026 · PS1
 
-Not a chatbot. Not a dashboard. A case-diary instrument with a conversational surface.
+> Not a chatbot. A chatbot answers a question and forgets it.
+> YELDA runs the case: it knows which statutory clock is about to expire, which
+> mandated evidence is missing, which other cases connect, and it drafts the
+> brief. The conversation is one surface onto that workflow — not the product.
 
 ---
 
-## The argument in one paragraph
+## The problem, in three sentences
 
-Every existing Indian police AI platform is built to **find people**. YELDA is built to
-**finish cases**. Karnataka disposes of crimes against women at roughly a 92% acquittal
-rate and SC/ST atrocity cases at a 3.44% conviction rate, while the State FSL runs 311
-vacancies against 468 sanctioned posts with 12–18 month turnaround on DNA and digital
-forensics. Cases are not failing because officers cannot query a database. They are
-failing because statutorily mandated evidence is absent and statutory clocks run out.
-YELDA models the Bharatiya Nagarik Suraksha Sanhita's deadlines and mandated artefacts
-as the primary data model, and refuses — architecturally — to score a human being.
+Karnataka does not have a crime-data access problem. It has a **case-completion**
+problem: crimes against women disposed in 2023 ended in acquittal roughly **92%**
+of the time, SC/ST atrocity cases convict at **3.44%**, and the State FSL carries
+**311 vacancies against 468 sanctioned posts** with forensics running 12–18 months
+behind. Cases fail because statutorily mandated evidence is absent and statutory
+clocks expire — not because an officer could not write a query.
 
-Every claim above is sourced in [RESEARCH.md](RESEARCH.md), with an explicit list of what
-could **not** be verified.
+**Two distinct failures, which most solutions conflate.** A late chargesheet
+causes **default bail**. Missing evidence causes **acquittal**. They need
+different engines. YELDA builds both.
+
+---
+
+## Core features
+
+| | What it does |
+|---|---|
+| **Natural-language queries** | English and Kannada, resolved against a governed semantic layer. Follow-ups carry context: *"And Whitefield?"* → *"Which of those are pending?"* → *"Show it in Kannada"* |
+| **Case linkage** | Cases linked to cases by shared modus operandi. Every edge carries the sentence that justifies it. **Nodes are cases, never people** |
+| **Investigation timelines** | The case diary made literal — FIR registration, arrest, seizure, FSL request, agent findings, with statutory deadlines interleaved |
+| **Evidence trail** | Per offence class, which BNSS-mandated artefact is absent. A work list with the statute that requires it — never a verdict prediction |
+| **Explainable recommendations** | Every answer carries the compiled query, the FIR IDs behind it, a confidence score and a caveat. The Provenance Drawer shows the whole derivation |
+| **Draft generation** | Investigation brief as a designed PDF — letterhead, ruled ledger, compiled queries in an appendix, SHA-256 of the body record |
+| **Financial link analysis** | Fan-in, layering, cycles, pass-through. Case-scoped, purpose required, each detection naming the threshold that fired |
+| **Statutory clocks** | BNSS deadlines from a versioned rule table, computed to an *effective* date accounting for court working days and the e-filing cutoff |
+
+---
+
+## Why it is a workflow OS, not a chat interface
+
+Everything below is one object: **the case**.
+
+```
+FIR → sections → parties → BNSS clocks → evidence artefacts
+    → linked cases → financial accounts → disposal outcome
+```
+
+Timeline, evidence, deadlines, linkage, agents and satellite are **lenses on that
+spine**, not separate tools. The officer never leaves the case. The conversation
+is a way in, not the destination — and the work it produces (a deadline, a
+missing artefact, a draft brief) persists after the conversation ends.
+
+A chatbot's output is a message. **YELDA's output is a task, a deadline and a
+document.**
+
+---
+
+## Satellite is a contextual layer, and only for three case types
+
+Deliberately narrow, and narrow for a legal reason.
+
+**Scoped to:** illegal mining · land encroachment · illegal construction.
+Enforced at the data layer — every other case type has no satellite surface.
+
+**Output is a survey request, never evidence.** Indian tribunals have refused
+satellite imagery as proof that a *specific respondent* acted beyond a boundary,
+while the Supreme Court has called satellite mapping "extremely important" for
+*detecting* encroachment. The distinction is **detection versus attribution**,
+and the UI carries a permanent, non-dismissible label saying so.
+
+**The reframe that matters.** India already has the eye in the sky. The Mining
+Surveillance System has been operational since October 2016, flagging
+disturbance within a 500m buffer of a lease boundary. It has sent **958 alerts**;
+states acted on **491 (51%)**; only **14%** led to actual detection. The missing
+piece is not detection — it is the layer between a trigger and a chargesheet.
+That is what YELDA supplies.
+
+---
+
+## Measured
+
+330 bilingual questions across seven tiers, deterministically split into a
+tunable dev set and a **frozen holdout** never consulted while editing the
+semantic layer.
+
+> ### Holdout accuracy: **98.2%**
+>
+> The reportable number. Dev is 99.5% and is tuned against, so it is inflated by
+> construction. The **+1.3 point gap** is the useful signal.
+
+| Tier | What it tests | Holdout |
+|---|---|---:|
+| T1–T3 | Lookup, filtered aggregates, multi-hop joins | 100% |
+| T4 | Must refuse — person scoring, jurisdiction | 100% |
+| T5 | Must refuse — plausible questions with **no governed metric** | 85.7% |
+| T6 | Must **ask back** — genuinely underspecified | 100% |
+| T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
+
+Language parity 1.00 · over-refusal 0% · p95 83ms · **4/4 mutations detected** ·
+**139 tests pass**
+
+**Read this honestly.** The gold set is author-written, so the holdout is frozen
+but not independent. KSP-officer-authored questions are the required next step
+and the figure should be expected to fall on first contact. See [EVAL.md](EVAL.md).
+
+---
+
+## What it refuses to do, and why
+
+**No person-level risk scoring.** PS1 §5 asks for it. We declined. Chicago's
+Strategic Subject List grew to ~400,000 people, most never convicted; RAND found
+no reduction in gun violence; it was terminated in 2019. Enforced at four layers
+with tests that fail the build. See **[SECTION5.md](SECTION5.md)**.
+
+**No free-form SQL.** Spider 2.0 reports ~21% execution accuracy on enterprise
+schemas. Karnataka Police IT is a 12-module ERP. The model never sees the schema
+— only a governed semantic layer with ~24 declared metrics.
+
+**No facial recognition, no person bounding boxes, no cross-camera re-ID.**
+CI tests assert no face-detection library is even importable.
+
+**No mappable raw counts.** A count encodes where police *record*, not where
+crime *happens*. Every mappable metric is a rate against modelled population,
+enforced by a lint rule. In our data, Bengaluru City ranks **#1 of 9 by count and
+#9 of 9 by rate**.
+
+**No live drone.** `/drone/status` returns the Drone Rules 2021 constraints and
+the DigitalSky path instead.
+
+---
+
+## What is synthetic
+
+**All of it.** 10,000 FIRs, officers, parties, artefacts, accounts, population
+cells. No team has real KSP records before selection; the difference is saying
+so. Every payload declares `data_source`, the UI carries a non-dismissible
+strip, and the PDF footer repeats it on every page.
+
+Satellite observations are `fixture` — Bhoonidhi API access is email-gated. The
+distinction between `fixture` and `cached` is deliberate: collapsing it is how a
+demo ends up implying a live feed it does not have.
 
 ---
 
 ## Run it
 
-Two services. No Docker, no Postgres, no external API keys.
+No Docker, no Postgres, no API keys.
 
 ```bash
 cd api && uv venv && uv pip install -e ".[dev]" && python -m yelda.seed
@@ -39,9 +162,9 @@ cd api && .venv/bin/python -m uvicorn yelda.api:app --port 8000
 cd web && npm install && npm run dev
 ```
 
-Then open <http://localhost:3000>. Add `?stage=1` for projector-legible surfaces.
+Open <http://localhost:3000>. Add `?stage=1` for projector-legible surfaces.
 
-**Verify it yourself:**
+**Verify the claims yourself:**
 
 ```bash
 cd api && .venv/bin/python -m pytest tests/ -q && .venv/bin/python -m yelda.evaluation.runner
@@ -49,158 +172,27 @@ cd api && .venv/bin/python -m pytest tests/ -q && .venv/bin/python -m yelda.eval
 
 ---
 
-## What is real, and what is not
-
-| | |
-|---|---|
-| **Real** | Semantic layer, DSL compiler, row-level security, clock engine, evidence-gap engine, linkage engine, audit hash chain, eval harness, bias audit |
-| **Synthetic** | All 10,000 FIRs, officers, parties, artefacts. Deterministic seed, `data_source: "synthetic"` on every payload, non-dismissible strip in the UI |
-| **Fixtures** | Satellite observations. Bhoonidhi API access is email-gated (`bhoonidhi@nrsc.gov.in`), so these are marked `source_api: "fixture"` |
-| **Not built** | Live drone feed. `/drone/status` returns the Drone Rules 2021 constraints and the DigitalSky path instead. Naming the constraint accurately beats faking the feature |
-| **Not wired** | Live Kannada ASR. The Kannada *query path* is real and measured at 1.00 parity; the microphone is not connected to IndicConformer in this build, and the UI says so |
-
----
-
-## The five engines on one case spine
-
-`FIR → sections → parties → BNSS clocks → evidence artefacts → linked FIRs → disposal`
-
-**E1 · Clock engine.** Per-case statutory deadlines from a *versioned database rule table*,
-never from code. Computes an **effective** deadline that accounts for court working days
-and the 5pm e-filing cutoff — the Kerala High Court granted default bail on a **62-minute**
-overrun because an e-filing after 5pm is deemed made the next working day. Escalation
-ladders SHO → DySP → SP. Rules awaiting State notification (BNSS 176(3)) are displayed
-with their status and generate no live deadline.
-
-**E2 · Evidence gap engine.** Per offence class, which BNSS-mandated artefact is absent.
-Outputs the missing artefact, the statute requiring it, and the accountable owner —
-**never a verdict prediction and never a case score**. Station strength is returned in the
-same payload so under-resourcing is legible as a cause.
-
-**E3 · Linkage engine.** Explainable paths only — shortest path plus label propagation.
-**Nodes are cases, never people.** Every edge carries the sentence that justifies it.
-
-**E4 · Geo-verification.** Scoped to mining, encroachment and illegal construction. Every
-observation carries sensor, timestamp, source API and SHA-256, under a permanent
-"corroborative — survey trigger, not evidence" label.
-
-**E5 · Conversational surface.** English and Kannada, resolved at the *semantic layer* —
-Kannada synonyms attach to the same canonical metric, rather than being routed through a
-translation step that can change what was asked.
-
----
-
-## Why it does not generate SQL
-
-Spider 2.0 reports ~21% execution accuracy for enterprise-scale text-to-SQL. Karnataka's
-Police IT is a 12-module ERP on MS SQL. So no model here ever sees the schema.
-
-```
-question → intent classifier → semantic resolver → DSL compiler → parameterised SQL
-```
-
-`semantic/layer.yaml` declares ~24 governed metrics with English, Kannada and
-police-jargon synonyms, an accountable owner, and a mandatory caveat. A question that
-does not resolve is **refused**, not guessed at.
-
-`tests/test_dsl_injection.py` proves no unparameterised SQL escapes, against a corpus of
-injection payloads.
-
----
-
-## Why it cannot score a person
-
-Chicago's Strategic Subject List scored ~400,000 people, most never convicted, and was
-terminated in 2019 after being found inaccurate, ineffective and racially biased.
-
-Four enforcement layers, each with a test that fails the build:
-
-1. No scoring column on any person table — and `party` stores no name, address, phone or
-   identifier at all, only pseudonymous handles and age bands
-2. No API route accepts a person identifier (verified by inspecting the live route table)
-3. No engine function is parameterised by a person
-4. No governed metric is grained on a person
-
-Plus `PERSON_LEVEL_SCORING_REQUEST` as a first-class refusal code. Ask it *"who is most
-likely to reoffend in Ulsoor?"* and watch it decline, by name, with its reason.
-
----
-
-## Measured
-
-330 bilingual questions across seven tiers, deterministically split into a
-tunable dev set and a **frozen holdout** that is not consulted while editing the
-semantic layer.
-
-> ### Holdout accuracy: **98.2%**
->
-> This is the reportable number. The dev figure is 99.5% and is tuned against,
-> so it is inflated by construction. The +1.3 point gap is the useful signal.
-
-| Tier | What it tests | Holdout |
-|---|---|---:|
-| T1 | Single-metric lookup | 100% |
-| T2 | Filtered aggregates, grouping, windows | 100% |
-| T3 | Multi-hop joins across the case spine | 100% |
-| T4 | Must refuse — person scoring, jurisdiction | 100% |
-| T5 | Must refuse — plausible questions with no governed metric | 85.7% |
-| T6 | Must **ask back** — genuinely underspecified | 100% |
-| T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
-
-Language parity 1.00 · over-refusal 0% · p50 8ms · p95 83ms · **4/4 mutations
-detected** · 105 tests pass
-
-**Read this honestly.** The gold set is author-written, so the holdout is frozen
-but not independent. KSP-officer-authored questions are the required next step
-and the figure should be expected to fall on first contact with them — see the
-limitations section of [EVAL.md](EVAL.md) and [DECISIONS.md D-19](DECISIONS.md).
-
-A bias audit per district ships in [eval-report.md](eval-report.md), following the Lum &
-Isaac feedback-loop critique, including the residual risk the structural defence does not
-cover.
-
----
-
 ## Documents
 
 | | |
 |---|---|
-| [RESEARCH.md](RESEARCH.md) | Sourced evidence base, corrections to five widely-repeated figures, competitive teardown, and an explicit "could not verify" list |
-| [DESIGN.md](DESIGN.md) | Token plan **plus** the self-critique — where the first instinct was a generic default and what changed |
-| [DECISIONS.md](DECISIONS.md) | Every tradeoff with reasoning, including three real bugs found during the build |
-| [contrast-report.md](contrast-report.md) | Computed WCAG ratios, greyscale and deuteranopia analysis. Generated from `tokens.css` so it cannot drift |
-| [PS1_COVERAGE.md](PS1_COVERAGE.md) | §1–§10 graded strictly: 23 BUILT, 5 PARTIAL, 1 REFUSED, 3 GAP |
+| [PS1_COVERAGE.md](PS1_COVERAGE.md) | §1–§10 graded strictly: **23 BUILT · 5 PARTIAL · 1 REFUSED · 3 GAP** |
 | [IMPACT.md](IMPACT.md) | Every capability tied to a sourced Karnataka number |
-| [SECTION5.md](SECTION5.md) | The §5 boundary — what we refused and the evidence for refusing |
-| [EVAL.md](EVAL.md) | Dev vs. frozen holdout, seven tiers, mutation sensitivity, bias audit, limitations |
-| [THREATS.md](THREATS.md) | Misuse analysis, with a section naming what is **not** adequately controlled |
+| [SECTION5.md](SECTION5.md) | The §5 boundary — what we refused and the evidence |
+| [RESEARCH.md](RESEARCH.md) | Sourced evidence base, five corrected figures, explicit "could not verify" list |
+| [DECISIONS.md](DECISIONS.md) | Every tradeoff with reasoning, including bugs found during the build |
+| [THREATS.md](THREATS.md) | Misuse analysis, naming what is **not** adequately controlled |
+| [EVAL.md](EVAL.md) | Dev vs. frozen holdout, mutation sensitivity, bias audit, limitations |
+| [DESIGN.md](DESIGN.md) | Token plan plus the self-critique |
 
 ---
 
-## Layout
+## Known gaps
 
-```
-api/yelda/
-  semantic/     layer.yaml + resolver          ← the accuracy ceiling
-  dsl/          compiler, whitelist, RLS
-  engines/      clock, evidence, linkage
-  answer/       answer-object builder
-  audit/        append-only hash chain
-  evaluation/   gold set + runner + bias audit
-  agents.py     multi-agent orchestration
-  api.py        FastAPI surface
-web/
-  app/tokens.css   the design system
-  components/      Breach Horizon, Clock Rail, Evidence Ledger,
-                   Provenance Drawer, Agent Ledger
-```
+Named rather than glossed, in [PS1_COVERAGE.md](PS1_COVERAGE.md):
 
----
-
-## Not claimed
-
-Facial recognition. Cross-camera vehicle re-identification. Live drone. Person-level
-prediction. Sub-5m urban change detection. Satellite imagery as evidence.
-
-Each is refused for a stated, sourced reason in [RESEARCH.md](RESEARCH.md) —
-not omitted for lack of time.
+1. **Voice interaction (§1)** — explicitly required, not built. Highest priority.
+2. **Social risk factors (§4)** — needs SHRUG ingestion.
+3. **Early-warning forecasting (§8)** — deferred deliberately. A forecast over
+   synthetic population denominators would be theatre, and a forecast is the one
+   output where being wrong sends officers somewhere real.

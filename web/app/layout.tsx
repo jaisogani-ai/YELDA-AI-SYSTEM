@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "YELDA — Investigation Intelligence",
+  title: "YELDA — AI Investigation OS",
   description:
-    "Statutory clock and evidence-gap instrument for Karnataka State Police. Synthetic data.",
+    "Workflow-driven investigation OS for Karnataka State Police. Synthetic data.",
 };
 
 /**
