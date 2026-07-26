@@ -18,7 +18,7 @@ documented reasoning. **GAP** means not built and not justified.
 | 2 | Organised-crime / repeat-offender networks | **PARTIAL** | Label-propagation communities over cases |
 | **3** | Trends across time, geography, type, MO | **BUILT** | Rate metrics by cell/station/district; MO tags |
 | 3 | Hotspots and emerging clusters | **BUILT** | Rate-based, population-denominated, suppressed under 200 residents |
-| 3 | Seasonal / event-based | **GAP** | Not built |
+| 3 | Seasonal / event-based | **BUILT** | Monthly + day-of-week + config-driven Karnataka event calendar |
 | **4** | Demographics: age, gender, socio-economic | **PARTIAL** | Age bands and gender in `party`; no SHRUG panel |
 | 4 | Social risk factors | **GAP** | Requires SHRUG ingestion |
 | 4 | **Correlation with urbanisation** | **BUILT** | Built-up surface deltas, four classes, non-causal caveat |
@@ -28,8 +28,8 @@ documented reasoning. **GAP** means not built and not justified.
 | **6** | Automated case summaries, timelines | **BUILT** | Case Diary Timeline, agent ledger |
 | 6 | Similar past cases and outcomes | **BUILT** | SIM agent, base rates by section |
 | 6 | Investigative leads | **BUILT** | Evidence-gap work list keyed to BNSS |
-| **7** | Financial transaction links | **GAP** | Not built |
-| 7 | Money trails, suspicious networks | **GAP** | Not built |
+| **7** | Financial transaction links | **BUILT** | 4 structural motifs, case-scoped, purpose required |
+| 7 | Money trails, suspicious networks | **BUILT** | Fan-in, layering, cycle, pass-through — each with evidence and the threshold that fired |
 | **8** | Emerging pattern identification | **PARTIAL** | Rate-based clusters; no Hawkes model |
 | 8 | Early warning alerts | **GAP** | Not built |
 | 8 | Predictive hotspots | **GAP** | Deliberately deferred until denominators are real |
@@ -42,15 +42,17 @@ documented reasoning. **GAP** means not built and not justified.
 
 ## Score
 
-**19 BUILT · 6 PARTIAL · 1 REFUSED (documented) · 6 GAP**
+**23 BUILT · 5 PARTIAL · 1 REFUSED (documented) · 3 GAP**
 
-## The four gaps that actually matter, ranked
+## The three gaps that actually matter, ranked
 
-1. **Voice (§1)** — explicitly required and not built. Highest priority.
-2. **Financial link analysis (§7)** — a whole section with nothing behind it.
-3. **Seasonal/event trends (§3)** — small, cheap, closes a sub-item.
-4. **Early warning (§8)** — deliberately deferred; forecasting on synthetic
-   denominators would be theatre.
+1. **Voice (§1)** — explicitly required and not built. Highest priority by a
+   distance: it is the only *named* capability with nothing behind it.
+2. **Social risk factors (§4)** — needs SHRUG ingestion, a multi-GB download
+   plus an areal-interpolation join from police boundaries to census villages.
+3. **Early warning (§8)** — deliberately deferred. A forecast over synthetic
+   population denominators would be theatre, and a forecast is the one output
+   where being wrong sends officers somewhere real.
 
 ## What is NOT a weakness
 
