@@ -36,6 +36,7 @@ different engines. YELDA builds both.
 | **Explainable recommendations** | Every answer carries the compiled query, the FIR IDs behind it, a confidence score and a caveat. The Provenance Drawer shows the whole derivation |
 | **Draft generation** | Investigation brief as a designed PDF — letterhead, ruled ledger, compiled queries in an appendix, SHA-256 of the body record |
 | **Financial link analysis** | Fan-in, layering, cycles, pass-through. Case-scoped, purpose required, each detection naming the threshold that fired |
+| **Feed it your own data** | Upload a CSV. Two-phase: validate first with per-row errors naming the column and the value, then commit. Ingested cases appear on the Breach Horizon with BNSS deadlines derived from the same rule table |
 | **Voice interaction** | Kannada and English through an adapter interface. Kannada routes to the semantic layer directly, never via translation. Measured: 77.5% intent preservation, 2.5% unsafe failures |
 | **Statutory clocks** | BNSS deadlines from a versioned rule table, computed to an *effective* date accounting for court working days and the e-filing cutoff |
 
@@ -102,7 +103,7 @@ semantic layer.
 | T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
 
 Language parity 1.00 · over-refusal 0% · p95 83ms · **4/4 mutations detected** ·
-**157 tests pass**
+**172 tests pass**
 
 **Read this honestly.** The gold set is author-written, so the holdout is frozen
 but not independent. KSP-officer-authored questions are the required next step
@@ -170,6 +171,26 @@ Open <http://localhost:3000>. Add `?stage=1` for projector-legible surfaces.
 ```bash
 cd api && .venv/bin/python -m pytest tests/ -q && .venv/bin/python -m yelda.evaluation.runner
 ```
+
+**Feed it your own data** — the fastest way to check this is a real system:
+
+```bash
+curl -s localhost:8000/ingest/template.csv -o mine.csv
+```
+
+Edit `mine.csv`, then validate (nothing is written) and commit:
+
+```bash
+curl -s -X POST localhost:8000/ingest -H 'Content-Type: application/json' -d "{\"csv_text\": $(python3 -c "import json,sys;print(json.dumps(open('mine.csv').read()))"), \"commit\": false}"
+```
+
+Errors name the row, the column and the offending value. Set `commit: true` to
+ingest the valid rows — your cases appear on the Breach Horizon with statutory
+deadlines derived from the same BNSS rule table as everything else, labelled
+`data_source: "uploaded"`.
+
+A case with no arrest date gets **no** S.187 chargesheet clock. Nothing is
+invented to make the count look larger.
 
 ---
 

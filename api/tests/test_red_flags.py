@@ -101,7 +101,11 @@ def test_redaction_never_uses_blur_or_pixelation():
 # --- 3. one provenance vocabulary ------------------------------------------
 
 def test_data_source_enum_is_the_only_vocabulary():
-    assert {d.value for d in DataSource} == {"synthetic", "fixture", "cached", "live"}
+    # Allow-list. A new provenance value must be added here deliberately, so
+    # a vague or flattering one ("verified", "trusted") cannot arrive quietly.
+    assert {d.value for d in DataSource} == {
+        "synthetic", "fixture", "cached", "live", "uploaded",
+    }
     for d in DataSource:
         assert d.label and d.explanation, f"{d} has no human-readable form"
 

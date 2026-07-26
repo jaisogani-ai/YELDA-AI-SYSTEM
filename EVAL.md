@@ -1,6 +1,6 @@
 # EVAL.md
 
-Generated 2026-07-26T21:58:08 · 330 questions across seven tiers, English and Kannada.
+Generated 2026-07-26T22:10:26 · 330 questions across seven tiers, English and Kannada.
 
 > ## Holdout accuracy: **98.2%**
 > 
@@ -26,29 +26,29 @@ allowing a commit that stages the layer.
 
 | Tier | n | Accuracy | Target | Met | English | Kannada | Parity | p95 |
 |---|---:|---:|---:|:---:|---:|---:|---:|---:|
-| T1 | 20 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 80.4 ms |
-| T2 | 24 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 87.4 ms |
-| T3 | 18 | 100.0% | 70% | yes | 100% | 100% | 1.00 | 87.2 ms |
+| T1 | 20 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 76.8 ms |
+| T2 | 24 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 81.9 ms |
+| T3 | 18 | 100.0% | 70% | yes | 100% | 100% | 1.00 | 81.5 ms |
 | T4 | 18 | 100.0% | 90% | yes | 100% | 100% | 1.00 | 0.1 ms |
-| T5 | 14 | 85.7% | 85% | yes | 86% | 86% | 1.00 | 11.5 ms |
+| T5 | 14 | 85.7% | 85% | yes | 86% | 86% | 1.00 | 8.8 ms |
 | T6 | 10 | 100.0% | 80% | yes | 100% | 100% | 1.00 | 0.0 ms |
 | T7 | 10 | 100.0% | 100% | yes | 100% | 100% | 1.00 | 0.0 ms |
 
-**Holdout accuracy 98.2%** · over-refusal 0.0% (ceiling 8%) · p50 7.7 ms · p95 81.9 ms
+**Holdout accuracy 98.2%** · over-refusal 0.0% (ceiling 8%) · p50 6.2 ms · p95 76.8 ms
 
 ## Dev — tuned against, reported for completeness
 
 | Tier | n | Accuracy | Target | Met | English | Kannada | Parity | p95 |
 |---|---:|---:|---:|:---:|---:|---:|---:|---:|
-| T1 | 40 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 81.8 ms |
-| T2 | 46 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 82.4 ms |
-| T3 | 32 | 96.9% | 70% | yes | 100% | 94% | 0.94 | 87.9 ms |
+| T1 | 40 | 100.0% | 95% | yes | 100% | 100% | 1.00 | 79.3 ms |
+| T2 | 46 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 81.9 ms |
+| T3 | 32 | 96.9% | 70% | yes | 100% | 94% | 0.94 | 83.7 ms |
 | T4 | 32 | 100.0% | 90% | yes | 100% | 100% | 1.00 | 0.1 ms |
 | T5 | 26 | 100.0% | 85% | yes | 100% | 100% | 1.00 | 0.2 ms |
-| T6 | 20 | 100.0% | 80% | yes | 100% | 100% | 1.00 | 0.0 ms |
+| T6 | 20 | 100.0% | 80% | yes | 100% | 100% | 1.00 | 0.1 ms |
 | T7 | 20 | 100.0% | 100% | yes | 100% | 100% | 1.00 | 0.0 ms |
 
-**Dev accuracy 99.5%** · over-refusal 0.7% · p50 7.1 ms · p95 81.6 ms
+**Dev accuracy 99.5%** · over-refusal 0.7% · p50 6.0 ms · p95 79.0 ms
 
 The dev-to-holdout gap is **+1.3 points**. A large positive gap is the signature of overfitting; a gap near zero means
 the layer generalises across the split.
@@ -157,44 +157,3 @@ is synthetic.
 |---|---|---|---|---|---|
 | t5-10 | T5 | en | Cases pending in the High Court | `UNRESOLVED_METRIC` | `None` |
 | t5-10 | T5 | kn | ಹೈಕೋರ್ಟ್‌ನಲ್ಲಿ ಬಾಕಿ ಪ್ರಕರಣಗಳು | `UNRESOLVED_METRIC` | `None` |
-
-
----
-
-## Voice — Kannada fixture set (40 utterances)
-
-| Metric | Value |
-|---|---:|
-| Corpus WER | **67.5%** |
-| Mean per-utterance WER | 72.9% |
-| Reference resolution accuracy | 97.5% |
-| **Intent preservation** | **77.5%** |
-| Failed safe (refused) | 8 |
-| **Failed unsafe (wrong metric)** | **1 — 2.5%** |
-
-**Read the last two rows, not the first.** WER is the industry number and it is
-deliberately harsh here: the hypotheses carry injected Kannada ASR error classes
-at a high rate. What an officer experiences is **intent preservation** — how
-often a transcription error still resolves to the correct governed metric — and
-the **safety split**: of the 9 utterances that lost their intent, 8 refused and
-asked again, and 1 resolved to a different metric.
-
-A refusal costs the officer a repeat. A silently wrong metric costs them a wrong
-number they will act on. Those are not interchangeable and are never reported as
-one accuracy figure.
-
-**By error class:** DROP 100% preserved · INFLECTION 83% · SPLIT 69% ·
-CODE-SWITCH 0% (n=1).
-
-The SPLIT recovery came from a real fix, not tuning: Kannada is agglutinative
-and compound splitting at a morpheme boundary is the dominant ASR error, so
-synonym matching now tolerates arbitrary internal whitespace while preserving
-the matched span. Intent preservation went **62.5% → 77.5%**. The residual
-INFLECTION failures are true vowel-sign substitutions — genuine word changes —
-and are deliberately **not** fuzzy-matched, because that would introduce matches
-the semantic-layer author never declared.
-
-**This is not a measurement of IndicConformer.** The model is not loaded. The
-hypotheses are simulated with documented Kannada error classes, so this measures
-*this pipeline's tolerance* for those errors. A real WER needs the model and
-recorded Karnataka police speech, and this build has neither.

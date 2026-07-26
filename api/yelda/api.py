@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import agents as agent_mod
-from . import brief, conversation as conv, geo_aggregate, population, provenance
+from . import brief, conversation as conv, geo_aggregate, ingest, population, provenance
 from .semantic import validate as semantic_validate
 from .answer.builder import build_answer
 from .audit import log as audit
@@ -1014,3 +1014,81 @@ def voice_evaluation() -> dict:
     """WER and intent preservation on the Kannada fixture set."""
     from .voice.evaluate import evaluate
     return evaluate()
+
+
+# ---------------------------------------------------------------------------
+# INGESTION — feed the system your own data
+# ---------------------------------------------------------------------------
+
+class IngestRequest(BaseModel):
+    csv_text: str = Field(min_length=1, max_length=4_000_000)
+    commit: bool = False
+
+
+@app.get("/ingest/template.csv")
+def ingest_template():
+    """The expected CSV shape, with two worked example rows."""
+    return Response(
+        content=ingest.template_csv(), media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="yelda-template.csv"'},
+    )
+
+
+@app.get("/ingest/schema")
+def ingest_schema(conn=Depends(get_conn)) -> dict:
+    return {
+        "required_columns": ingest.REQUIRED,
+        "optional_columns": ingest.OPTIONAL,
+        "valid_status": sorted(ingest.VALID_STATUS),
+        "valid_disposal_outcome": sorted(ingest.VALID_DISPOSAL - {""}),
+        "station_codes": [r["code"] for r in fetch_all(
+            conn, "SELECT code FROM station ORDER BY code")],
+        "section_codes": [r["code"] for r in fetch_all(
+            conn, "SELECT code FROM bns_section ORDER BY code")],
+        "date_formats": ["YYYY-MM-DD", "YYYY-MM-DDTHH:MM:SS", "DD-MM-YYYY"],
+        "multi_value_separator": "| (pipe) or comma — used for sections and mo_tags",
+        "note": ("Validation never writes. Send commit:false first, read the "
+                 "error report, then commit:true to ingest the valid rows."),
+    }
+
+
+@app.post("/ingest")
+def ingest_csv(req: IngestRequest, conn=Depends(get_conn)) -> dict:
+    """Validate, and optionally commit, an operator-supplied CSV.
+
+    Two-phase by design: a reviewer sees the full per-row error report before
+    anything is written. There is no path where bad data is silently partially
+    ingested.
+    """
+    report = ingest.validate(conn, req.csv_text)
+    payload = {"validation": report.to_dict(), "committed": False}
+
+    if not req.commit:
+        return payload
+    if not report.parsed:
+        payload["result"] = {"ingested": 0,
+                             "note": "No valid rows; nothing was written."}
+        return payload
+
+    wconn = connect()
+    try:
+        result = ingest.commit(wconn, report, DEMO_NOW)
+        audit.record(
+            wconn, officer_code="KSP-SYS", officer_rank="SYS", station_code="SYS",
+            query_text=f"[ingest] {result['ingested']} case(s) uploaded",
+            query_language="en", response_type="VALUE",
+            rows_touched=result["ingested"], occurred_at=DEMO_NOW,
+        )
+    finally:
+        wconn.close()
+
+    payload["committed"] = True
+    payload["result"] = result
+    return payload
+
+
+@app.get("/reference/sections")
+def reference_sections(conn=Depends(get_conn)) -> dict:
+    return {"sections": fetch_all(
+        conn, "SELECT code, title, title_kn, max_punishment_years, offence_class, "
+              "special_act FROM bns_section ORDER BY code")}
