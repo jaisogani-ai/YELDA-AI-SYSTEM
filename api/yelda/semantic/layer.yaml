@@ -398,7 +398,15 @@ metrics:
     filter: "clock_instance.state = 'breached' AND clock_instance.satisfied_at IS NULL"
     grain: deadline
     dimensions: [station, district, division, offence_class, rule_code]
-    synonyms_en: [breached deadlines, missed deadlines, overdue, expired limitation, crossed 60 days, crossed 90 days]
+    # "breaching" — the present participle — is here because officers ask which
+    # cases ARE breaching, not which have breached. Only the past form was
+    # declared, so in a conversation "which of those are breaching?" matched no
+    # measure, silently INHERITED the previous turn's measure, and answered the
+    # pending count under a question about deadlines. The product's own demo
+    # script used that exact phrase.
+    synonyms_en: [breached deadlines, breaching, are breaching, breaching deadlines,
+      in breach, missed deadlines, overdue, expired limitation,
+      crossed 60 days, crossed 90 days]
     synonyms_kn: [ಉಲ್ಲಂಘನೆಯಾದ ಗಡುವು, ಮೀರಿದ ಕಾಲಮಿತಿ]
     synonyms_jargon: [limitation crossed, default bail risk, time barred]
     caveat: "A breached chargesheet clock creates an absolute right to default bail under BNSS 187(2)."

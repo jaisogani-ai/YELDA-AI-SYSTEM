@@ -300,6 +300,57 @@ def test_a_city_name_is_never_widened_to_its_district():
     )
 
 
+# --- a follow-up may change the measure, not just the place ----------------
+
+def test_a_follow_up_can_switch_the_measure_and_keep_the_place(client, conversation):
+    """The demo's showcase turn, and the subtlest failure in the system.
+
+    "Which of those are breaching?" must swap the MEASURE to breached deadlines
+    while keeping the place from the previous turn. Only the past participle
+    "breached" was a declared synonym, so the present participle matched
+    nothing, the turn silently inherited the previous measure, and the pending
+    count was re-served under a question about deadlines — the same number, so
+    nothing looked wrong.
+    """
+    _turn(client, conversation, "ಬಾಕಿ ಪ್ರಕರಣಗಳು ಠಾಣೆವಾರು")
+    second = _turn(client, conversation, "And Whitefield?")
+    third = _turn(client, conversation, "Which of those are breaching?")
+
+    assert third["response_type"] == "VALUE", third
+    m2 = second["compiled_query"]["metrics_used"][0]
+    m3 = third["compiled_query"]["metrics_used"][0]
+    assert m3 != m2, (
+        f"the follow-up kept the previous measure ({m2}); it named a different "
+        f"one and must switch"
+    )
+    assert m3 == "clocks.breached", f"resolved to {m3}"
+
+    places = _place_filters(third)
+    assert [f["value"] for f in places] == ["Whitefield"], (
+        f"the place from the previous turn was not carried: {places}"
+    )
+
+
+@pytest.mark.parametrize("phrasing", [
+    "which of those are breaching",
+    "breached deadlines by station",
+    "which are in breach",
+    "cases breaching in Whitefield",
+])
+def test_both_tenses_of_breach_resolve_to_the_same_measure(phrasing):
+    """Officers ask which cases ARE breaching, not which HAVE breached."""
+    from yelda.db import connect, fetch_all
+    from yelda.semantic.resolver import resolve
+
+    conn = connect()
+    stations = fetch_all(conn, "SELECT id, code, name, name_kn, district FROM station")
+    candidates, signal = resolve(phrasing, stations=stations)
+    assert candidates, f"{phrasing!r} refused: {getattr(signal, 'code', None)}"
+    assert candidates[0].metric_name == "clocks.breached", (
+        f"{phrasing!r} resolved to {candidates[0].metric_name}"
+    )
+
+
 # --- every turn type survives the round trip -------------------------------
 
 @pytest.mark.parametrize("sequence", [
