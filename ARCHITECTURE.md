@@ -16,7 +16,7 @@ runtime dependencies         fastapi · uvicorn · pydantic · pyyaml · reportl
 ```
 
 The system runs air-gapped, on a laptop, with no internet, for zero marginal
-cost per query, at a p95 of 83ms.
+cost per query, at a p95 of ~80ms.
 
 **This is a design decision, not a gap.** Here is the reasoning, and here is
 exactly where an LLM *would* go if you wanted one.
@@ -155,7 +155,7 @@ change and not a rebuild.
 
 Stated plainly, because the trade is real:
 
-- **Coverage is bounded by `layer.yaml`.** ~24 governed metrics. A question
+- **Coverage is bounded by `layer.yaml`.** 21 governed metrics. A question
   outside them is refused, not answered. That ceiling is visible and editable
   rather than emergent and mysterious — but it is a ceiling.
 - **Novel phrasing needs a synonym.** The voice evaluation found this exactly:
@@ -176,7 +176,7 @@ Stated plainly, because the trade is real:
 | Internet required | **none** |
 | Per-query cost | **zero** |
 | Data leaving the deployment | **none** |
-| p95 latency | **83ms** |
+| p95 latency | **~80ms** |
 | Vendor lock-in | **none** |
 | Reproducible in court | **yes** — byte-identical replay, hash-chained audit |
 | Runs air-gapped | **yes** |

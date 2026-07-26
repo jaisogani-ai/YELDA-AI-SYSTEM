@@ -42,15 +42,21 @@ documented reasoning. **GAP** means not built and not justified.
 
 ## Score
 
-**23 BUILT · 6 PARTIAL · 1 REFUSED (documented) · 2 GAP**
+**22 BUILT · 6 PARTIAL · 1 REFUSED (documented) · 3 GAP** — 32 rows, counted
+from the table above. This is the authoritative total; `README.md` and
+`BRIEF.md` quote it verbatim.
 
-## The two gaps that actually matter, ranked
+## The three gaps, ranked
 
 1. **Social risk factors (§4)** — needs SHRUG ingestion, a multi-GB download
    plus an areal-interpolation join from police boundaries to census villages.
-2. **Early warning (§8)** — deliberately deferred. A forecast over synthetic
-   population denominators would be theatre, and a forecast is the one output
-   where being wrong sends officers somewhere real.
+2. **Early warning alerts (§8)** — not built. The clock engine already knows
+   which deadlines are approaching; what is missing is the delivery path
+   (who is notified, through what channel, with what escalation) and that is a
+   procedural decision KSP owns, not a modelling one.
+3. **Predictive hotspots (§8)** — deliberately deferred. A forecast over
+   synthetic population denominators would be theatre, and a forecast is the one
+   output where being wrong sends officers somewhere real.
 
 ## What is NOT a weakness
 

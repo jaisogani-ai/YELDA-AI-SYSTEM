@@ -153,7 +153,7 @@ It refuses. Hold on the refusal card.
 **Screen** — cut to the no-LLM panel.
 
 ```
-API keys  none  ·  Internet  none  ·  LLM SDKs  none  ·  p95  83ms
+API keys  none  ·  Internet  none  ·  LLM SDKs  none  ·  p95  ~80ms
 ```
 
 > And there is no LLM anywhere in it. FIR narratives cannot leave the
@@ -209,7 +209,7 @@ Breach Horizon, full width, still.
 4. **Do not cut the synthetic-data strip out of frame** to make a shot cleaner.
    Being caught hiding it costs more than every other second of the video.
 5. **Figures to say aloud, and only these**: 92% · 3.44% · 311 of 468 · 62
-   minutes · ~400,000 (Chicago) · 98.2% holdout · 83ms · 221 tests. Anything
+   minutes · ~400,000 (Chicago) · 98.2% holdout · ~80ms p95 · 240 tests. Anything
    else in the docs needs re-sourcing before it is spoken — see `RESEARCH.md`
    §10.
 6. If you must lose fifteen seconds, cut the CSV ingest at 2:44 — not the

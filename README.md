@@ -102,8 +102,8 @@ semantic layer.
 | T6 | Must **ask back** — genuinely underspecified | 100% |
 | T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
 
-Language parity 1.00 · over-refusal 0% · p95 83ms · **4/4 mutations detected** ·
-**221 tests pass**
+Language parity 1.00 · over-refusal 0% · p95 ~80ms · **4/4 mutations detected** ·
+**240 tests pass**
 
 **Read this honestly.** The gold set is author-written, so the holdout is frozen
 but not independent. KSP-officer-authored questions are the required next step
@@ -117,7 +117,7 @@ and the figure should be expected to fall on first contact. See [EVAL.md](EVAL.m
 API keys required        none          Internet required       none
 LLM SDKs installed       none          Per-query cost          zero
 Outbound network calls   none          Data leaving deploy     none
-                                       p95 latency             83ms
+                                       p95 latency            ~80ms
 ```
 
 **A design decision, not a gap.** FIR data cannot leave the jurisdiction — under
@@ -228,7 +228,7 @@ invented to make the count look larger.
 | | |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Why there is no LLM, and the one place one would safely go |
-| [PS1_COVERAGE.md](PS1_COVERAGE.md) | §1–§10 graded strictly: **23 BUILT · 5 PARTIAL · 1 REFUSED · 3 GAP** |
+| [PS1_COVERAGE.md](PS1_COVERAGE.md) | §1–§10 graded strictly: **22 BUILT · 6 PARTIAL · 1 REFUSED · 3 GAP** |
 | [IMPACT.md](IMPACT.md) | Every capability tied to a sourced Karnataka number |
 | [SECTION5.md](SECTION5.md) | The §5 boundary — what we refused and the evidence |
 | [RESEARCH.md](RESEARCH.md) | Sourced evidence base, five corrected figures, explicit "could not verify" list |

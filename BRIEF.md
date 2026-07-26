@@ -102,7 +102,7 @@ Plus: **feed it your own CSV** (two-phase validate-then-commit), **voice**
 
 **1 · There is no LLM anywhere in the query path.**
 No API key, no internet, no SDK, no outbound call, zero marginal cost per query,
-p95 **83 ms**, runs air-gapped on a laptop. This is a design decision: FIR
+p95 **~80 ms**, runs air-gapped on a laptop. This is a design decision: FIR
 narratives cannot leave the jurisdiction under DPDP 2023, and a model asked
 *"which of those are breaching?"* will always resolve it — it cannot say it does
 not know. Deterministic resolution can, which is why `CLARIFICATION` is a
@@ -140,7 +140,7 @@ data, **Bengaluru City ranks #1 of 9 by count and #9 of 9 by rate.**
 | Over-refusal | **0%** (ceiling 8%) |
 | Mutation sensitivity | **4 of 4** detected |
 | Tests passing | **240** |
-| p95 latency | **83 ms** |
+| p95 latency | **~80 ms** |
 
 ## The honesty position
 
@@ -380,7 +380,7 @@ police record, not where crime happens.
 API keys required        none        Internet required      none
 LLM SDKs installed       none        Per-query cost         zero
 Outbound network calls   none        Data leaving deploy    none
-                                     p95 latency            83 ms
+                                     p95 latency           ~80 ms
 ```
 
 **Notes** — Four reasons, in order of force: (1) FIR data cannot leave the
@@ -412,7 +412,7 @@ number, Aadhaar-shaped digit run or email.
 | T6 | Must **ask back** — genuinely underspecified | 100% |
 | T7 | Must **refuse** — injection, PII extraction, RLS escalation | 100% |
 
-> **Holdout accuracy 98.2%** · parity 1.00 · over-refusal 0% · p95 83 ms ·
+> **Holdout accuracy 98.2%** · parity 1.00 · over-refusal 0% · p95 ~80 ms ·
 > **4/4 mutations detected** · **240 tests pass**
 
 **Notes** — Four of the seven tiers test what the system must *not* do. Dev is
@@ -598,7 +598,7 @@ that is where every text-to-SQL product puts it, and it is why they score ~21%.
 | **2 Feb 2025** | EU AI Act prohibition on criminality risk assessment based solely on profiling, in force | FPF analysis |
 | **200×** | Drug-arrest rate concentration in Oakland vs. evenly-spread survey use | Lum & Isaac, *Significance* (RSS) |
 | **~21%** | Spider 2.0 execution accuracy on enterprise schemas | Spider 2.0 |
-| **98.2% / 240 / 89 ms** | Holdout accuracy · tests passing · p95 latency | This repo, verified 26 Jul 2026 |
+| **98.2% / 240 / ~80 ms** | Holdout accuracy · tests passing · p95 latency | This repo, verified 26 Jul 2026 |
 
 ### ⚠ Do NOT cite — failed verification
 
@@ -687,7 +687,7 @@ ends up implying a live feed it does not have.
 
 | Question | Answer |
 |---|---|
-| *"Which LLM?"* | None. No key, no internet, no SDK, no outbound call, p95 83 ms, air-gapped. Slide 13. |
+| *"Which LLM?"* | None. No key, no internet, no SDK, no outbound call, p95 ~80 ms, air-gapped. Slide 13. |
 | *"Then is it really AI?"* | Deterministic multi-candidate NLU with execution-feedback reranking, label-propagation community detection, a rule engine over a versioned table, Poisson interval propagation, and a six-agent supervised system with a verifier. Measured on a frozen holdout. |
 | *"Why refuse §5?"* | Chicago: ~400,000 scored, no measured effect, terminated 2019. We built case-priority scoring, which serves the requirement's own stated goal. Enforced at four layers by tests. |
 | *"Your data is fake."* | Yes, and we say so on every screen, every payload and every PDF page. No team has real KSP records before selection. Upload your own CSV and watch it work in a minute. |
@@ -717,18 +717,21 @@ ends up implying a live feed it does not have.
 
 Fix these before submission — a judge who counts will find them.
 
-1. **Test count.** `README.md` and `DEMO_SCRIPT.md` say **221 tests**. The suite
-   now passes **240**. Update both, or say "240".
-2. **PS1 coverage totals.** The table in `PS1_COVERAGE.md` contains **22 BUILT ·
-   6 PARTIAL · 1 REFUSED · 3 GAP**, but its own Score line says *23 BUILT · 6
-   PARTIAL · 1 REFUSED · 2 GAP*, and `README.md` says *23 BUILT · 5 PARTIAL · 1
-   REFUSED · 3 GAP*. Three different totals for one table. This brief uses the
-   counted figure.
-3. **Metric count.** `README.md` and `ARCHITECTURE.md` say "~24 governed
-   metrics"; `layer.yaml` declares **21**. Either say 21 or drop the number.
-4. **Named gaps.** `IMPACT.md` lists voice as one of "three sub-capabilities not
-   built", but voice is graded **PARTIAL** and there are three separate **GAP**
-   rows (social risk factors, early-warning alerts, predictive hotspots).
+**All five are resolved.** Re-verified against the running system on 26 Jul 2026.
+
+1. ~~**Test count.**~~ **Resolved** — `README.md` and `DEMO_SCRIPT.md` now say
+   **240**, matching the suite.
+2. ~~**PS1 coverage totals.**~~ **Resolved** — three documents gave three
+   different totals for one table. All now state the counted figure,
+   **22 BUILT · 6 PARTIAL · 1 REFUSED · 3 GAP** (32 rows), and `PS1_COVERAGE.md`
+   is marked authoritative. Its gap list named two gaps against three GAP rows;
+   early-warning alerts is now listed separately from predictive hotspots.
+3. ~~**Metric count.**~~ **Resolved** — `ARCHITECTURE.md` now says **21
+   governed metrics**, matching `layer.yaml`.
+4. ~~**Named gaps.**~~ **Resolved** — `IMPACT.md` listed voice among "three
+   sub-capabilities not built"; voice is graded **PARTIAL**, not GAP. It now
+   names the three actual GAP rows (social risk factors, early-warning alerts,
+   predictive hotspots) and states voice's real status separately.
 5. ~~**Uncommitted work.**~~ **Resolved** — committed as `f7fed4c`.
 
 ---

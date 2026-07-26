@@ -115,7 +115,12 @@ KSP-officer-authored questions are the required next step and we expect the
 figure to fall on first contact with them. That fall is the useful measurement.
 
 **Three PS1 sub-capabilities are not built** and are named in `PS1_COVERAGE.md`
-rather than glossed: voice interaction, social risk factors, and early-warning
-forecasting. The last is deferred deliberately — a forecast over synthetic
+rather than glossed: social risk factors, early-warning alerts, and predictive
+hotspots. The last is deferred deliberately — a forecast over synthetic
 population denominators would be theatre, and a forecast is the one output where
 being wrong sends officers somewhere real.
+
+Voice is **not** among them: it is graded PARTIAL, not GAP. It runs end to end
+with a fixture ASR and a real evaluation — 77.5% intent preservation, 8 of 9
+failures failing safe — but the production Kannada model is a multi-gigabyte
+download that is not bundled, so the shipped path is a fixture.
