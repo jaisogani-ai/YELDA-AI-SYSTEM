@@ -103,11 +103,40 @@ semantic layer.
 | T7 | Must refuse — injection, PII extraction, RLS escalation | 100% |
 
 Language parity 1.00 · over-refusal 0% · p95 83ms · **4/4 mutations detected** ·
-**172 tests pass**
+**186 tests pass**
 
 **Read this honestly.** The gold set is author-written, so the holdout is frozen
 but not independent. KSP-officer-authored questions are the required next step
 and the figure should be expected to fall on first contact. See [EVAL.md](EVAL.md).
+
+---
+
+## Which LLM does it use? None.
+
+```
+API keys required        none          Internet required       none
+LLM SDKs installed       none          Per-query cost          zero
+Outbound network calls   none          Data leaving deploy     none
+                                       p95 latency             83ms
+```
+
+**A design decision, not a gap.** FIR data cannot leave the jurisdiction — under
+DPDP 2023, sending complainant narratives to a third-party inference API is a
+transfer requiring a lawful basis this system does not have. And the failure
+mode is wrong for the domain: an LLM asked *"which of those are breaching?"*
+will always resolve it. It cannot say "I can't tell what 'those' refers to."
+Deterministic resolution can, which is why `CLARIFICATION` is a first-class
+response type.
+
+Determinism is also what makes an answer citable. `POST /replay/{chain_id}`
+reproduces an agent chain **byte-identically**, with a test asserting it. You
+cannot replay an API call from six months ago against a deprecated model.
+
+**The architecture has exactly one safe socket for an LLM** — a paraphrase
+normaliser *in front of* the semantic resolver, where a hallucination's blast
+radius is a refusal rather than a wrong number. It is not built because the
+holdout sits at 98.2% without it, and the remaining failures are fixed by
+editing a YAML file an SME can inspect. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -198,6 +227,7 @@ invented to make the count look larger.
 
 | | |
 |---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Why there is no LLM, and the one place one would safely go |
 | [PS1_COVERAGE.md](PS1_COVERAGE.md) | §1–§10 graded strictly: **23 BUILT · 5 PARTIAL · 1 REFUSED · 3 GAP** |
 | [IMPACT.md](IMPACT.md) | Every capability tied to a sourced Karnataka number |
 | [SECTION5.md](SECTION5.md) | The §5 boundary — what we refused and the evidence |
