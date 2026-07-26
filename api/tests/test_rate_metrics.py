@@ -248,3 +248,38 @@ def test_cell_rates_never_headlines_a_count(conn):
     # The raw count is available per cell, but under a name that cannot be
     # mistaken for the headline figure.
     assert all("incidents" in c for c in out["cells"][:5])
+
+
+def test_every_vocabulary_entry_in_the_layer_is_a_string():
+    """A YAML flow-sequence comma trap, guarded.
+
+    layer.yaml writes synonyms as flow sequences: [a, b, c]. An unquoted entry
+    containing a comma — "rate per 1,000" — silently splits into "rate per 1"
+    and "000", and "000" parses as the INTEGER 0. That integer reaches
+    normalise(), which calls .strip() on it, and every question in the system
+    raises AttributeError. One unquoted thousands separator takes down the whole
+    resolver, and the layer still parses as valid YAML.
+    """
+    from yelda.semantic.resolver import load_layer
+
+    layer = load_layer()
+    fields = ("synonyms_en", "synonyms_kn", "synonyms_jargon",
+              "patterns_en", "patterns_kn", "nearest")
+    offenders = []
+    for section in ("metrics", "dimensions", "entities", "refusals"):
+        for item in layer.get(section) or []:
+            for field in fields:
+                for entry in item.get(field) or []:
+                    if not isinstance(entry, str):
+                        offenders.append((section, item.get("name") or item.get("code"),
+                                          field, entry))
+            for canonical, aliases in (item.get("values") or {}).items():
+                if not isinstance(canonical, str):
+                    offenders.append((section, item.get("name"), "values-key", canonical))
+                for entry in aliases or []:
+                    if not isinstance(entry, str):
+                        offenders.append((section, item.get("name"), "values", entry))
+    assert not offenders, (
+        f"non-string vocabulary entries (quote any value containing a comma): "
+        f"{offenders}"
+    )

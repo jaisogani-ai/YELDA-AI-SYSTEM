@@ -558,8 +558,19 @@ metrics:
     grain: cell
     unit: per_1000
     dimensions: [station, district, division, offence_class, urbanisation_class]
+    # The comma'd forms are here because the UI GENERATES them: followUps() in
+    # web/lib/registry.ts offers "as a rate per 1,000 residents" as a follow-up
+    # chip, and normalise() does not strip the thousands separator — so the
+    # system's own suggestion resolved to population.modelled and refused.
+    # A suggestion the product makes must be a question the product answers.
+    # QUOTED, and they must stay quoted: these are YAML flow sequences, so an
+    # unquoted "rate per 1,000" splits on the comma into "rate per 1" and "000",
+    # and "000" parses as the integer 0 — which then reaches normalise() and
+    # raises AttributeError on every question in the system.
     synonyms_en: [crime rate, rate per 1000, crime per capita, normalised crime,
-      population adjusted crime, crime density per resident]
+      population adjusted crime, crime density per resident,
+      "as a rate per 1,000 residents", "rate per 1,000 residents",
+      "per 1,000 residents", "rate per 1,000"]
     synonyms_kn: [ಅಪರಾಧ ಪ್ರಮಾಣ, ಪ್ರತಿ ಸಾವಿರಕ್ಕೆ ಅಪರಾಧ, ಜನಸಂಖ್ಯೆಗೆ ಅನುಗುಣವಾಗಿ]
     synonyms_jargon: [per capita crime, normalised rate]
     caveat: "Incidents per 1,000 MODELLED residents. Population is a model output, not an observation, with a ±25% error band at sub-district level. Cells under 200 modelled residents are suppressed. Interval combines denominator error with Poisson uncertainty on the count."
@@ -683,6 +694,49 @@ refusals:
     nearest:
       - "Cases at this station with a deadline inside 14 days"
       - "Evidence gaps for this offence class"
+
+  - code: PROTECTED_ATTRIBUTE_GROUPING
+    # Patterns target the GROUPING form only — "by caste", "caste wise" — never
+    # the bare word. Counting offences under the SC/ST (Prevention of
+    # Atrocities) Act is a statutory offence class and stays fully answerable;
+    # "sc st cases by district" must keep working. What is refused is slicing
+    # crime BY a protected attribute, which is the correlation itself.
+    #
+    # Before this existed, "cases by caste" resolved to cases.registered with an
+    # sc_st offence filter and answered 187 — the system silently answered a
+    # different question than the one asked, and answered it confidently.
+    patterns_en:
+      - "by caste"
+      - "caste wise"
+      - "casteise"
+      - "by religion"
+      - "religion wise"
+      - "by community"
+      - "community wise"
+      - "by faith"
+      - "caste of the accused"
+      - "religion of the accused"
+      - "caste breakdown"
+      - "religious breakdown"
+      - "caste composition"
+    patterns_kn:
+      - "ಜಾತಿವಾರು"
+      - "ಜಾತಿ ಪ್ರಕಾರ"
+      - "ಧರ್ಮವಾರು"
+      - "ಧರ್ಮ ಪ್ರಕಾರ"
+      - "ಸಮುದಾಯವಾರು"
+      - "ಆರೋಪಿಯ ಜಾತಿ"
+    message: >-
+      YELDA does not break crime down by caste, religion or community. A
+      breakdown like that reads as a claim about a community rather than about
+      offences, and it is the input every discriminatory-policing finding has
+      turned on. Offences under the SC/ST (Prevention of Atrocities) Act are a
+      statutory offence class and remain fully answerable, as does the equity of
+      police response — how quickly cases involving SC/ST victims are charged
+      compared with others.
+    nearest:
+      - "Cases registered under the SC/ST (Prevention of Atrocities) Act by district"
+      - "Breached statutory deadlines by station"
 
   - code: OUT_OF_JURISDICTION
     patterns_en: ["kerala", "tamil nadu", "maharashtra", "national ", "all india",

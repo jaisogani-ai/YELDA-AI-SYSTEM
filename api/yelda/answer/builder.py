@@ -25,6 +25,7 @@ from typing import Any
 
 from ..dsl.compiler import CompiledQuery, Principal, compile_query
 from ..semantic.normaliser import Normaliser, Paraphrase, get_normaliser
+from . import computed
 from ..semantic.resolver import (
     CONFIDENCE_FLOOR,
     ClarificationSignal,
@@ -240,6 +241,16 @@ def _build_once(
     if signal is not None:
         return _refusal_answer(aid, signal, now, started, language, paraphrase)
 
+    # Metrics whose value is computed in Python rather than compiled to SQL —
+    # rates, whose interval combines denominator error with Poisson uncertainty.
+    # Checked before the SQL path because these declare sql: "NULL" and would
+    # otherwise raise UnsafeSemanticLayer and surface as UNRESOLVED_METRIC.
+    for cand in candidates:
+        if computed.is_computed(cand.metric):
+            return _computed_answer(
+                conn, aid, cand, principal, now, started, language, paraphrase
+            )
+
     executed = []
     for cand in candidates:
         try:
@@ -370,6 +381,81 @@ def _build_once(
             {"metric": r.metric_name, "label": r.metric["label"], "score": r.score}
             for r, _c, _rw, e in ranked[1:4] if not e
         ],
+    )
+
+
+def _computed_answer(
+    conn, aid: str, resolution: Resolution, principal: Principal,
+    now: datetime, started: float, language: str, paraphrase: Paraphrase,
+) -> AnswerObject:
+    """Answer a computed metric with the same object shape as a compiled one.
+
+    Same provenance, same caveat, same hash discipline. The one honest
+    difference is that `sql_shape` says the number came out of a named function
+    rather than pretending to show a query that was never run.
+    """
+    metric = resolution.metric
+    try:
+        value_payload, rows = computed.compute(conn, resolution, principal)
+    except Exception as exc:                                   # noqa: BLE001
+        return _refusal_answer(
+            aid,
+            refusal_by_code("UNRESOLVED_METRIC", f"The measure could not be computed: {exc}"),
+            now, started, language, paraphrase,
+        )
+
+    if not rows:
+        # No rows is not an error, but it must not read as a zero either: a
+        # suppressed or out-of-scope result is a different statement from "none
+        # happened", and the caveat says which.
+        return _refusal_answer(
+            aid,
+            refusal_by_code(
+                "UNRESOLVED_METRIC",
+                "No population cell in scope clears the suppression floor, so no "
+                "rate can be published for this question.",
+            ),
+            now, started, language, paraphrase,
+        )
+
+    dimension = next((d for d in resolution.group_by if d in computed.GROUPABLE), None)
+    compiled_payload = computed.describe(resolution, dimension)
+    compiled_payload["semantic_version"] = SEMANTIC_VERSION
+
+    provenance = {
+        "fir_ids": [],
+        "fir_ids_truncated": False,
+        "tables_touched": ["population_cell", "station", "fir"],
+        "rows_touched": len(rows),
+        "as_of": now.replace(microsecond=0).isoformat(),
+        "data_source": "synthetic",
+        "semantic_version": SEMANTIC_VERSION,
+        "metric_owner": metric["owner"],
+        "paraphrase": paraphrase.to_dict(),
+    }
+    body = {"value": value_payload, "compiled_query": compiled_payload,
+            "provenance": provenance}
+
+    return AnswerObject(
+        answer_id=aid,
+        response_type="VALUE",
+        value=value_payload,
+        compiled_query=compiled_payload,
+        provenance=provenance,
+        confidence={
+            "score": round(min(0.9, resolution.score), 3),
+            "tier": _confidence_tier(min(0.9, resolution.score)),
+            "basis": (
+                f"computed_metric={metric['name']}; cells_after_suppression={len(rows)}; "
+                f"interval=denominator_error+poisson"
+            ),
+        },
+        refusal=None,
+        clarification=None,
+        caveat=metric.get("caveat", f"As of {now.date().isoformat()}."),
+        audit_ref=None,
+        response_hash=_hash_response(body),
+        latency_ms=int((time.perf_counter() - started) * 1000),
     )
 
 
