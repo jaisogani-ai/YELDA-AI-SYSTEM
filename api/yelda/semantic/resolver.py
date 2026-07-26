@@ -561,7 +561,20 @@ def resolve(
             filters.append(Filter(dim_name, "==", canonical, phrase))
 
     if stations:
-        filters.extend(resolve_stations(question, stations))
+        # District names now live in the layer's value vocabulary AND are
+        # matched from the station table, so both paths can fire on one word.
+        # A station name is the narrower reading and still wins; but if the
+        # vocabulary already fixed the place, adding a second place filter would
+        # re-create the contradiction that answered 0 for a real station.
+        already_scoped = any(_scope_family(f.dimension) == "place" for f in filters)
+        for f in resolve_stations(question, stations):
+            if f.dimension == "station":
+                filters = [g for g in filters if _scope_family(g.dimension) != "place"]
+                filters.append(f)
+                already_scoped = True
+            elif not already_scoped:
+                filters.append(f)
+                already_scoped = True
 
     window = parse_time_window(question, now)
     if window:

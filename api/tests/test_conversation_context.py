@@ -232,21 +232,72 @@ def test_a_place_name_never_matches_inside_a_longer_word(client):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "KNOWN GAP, tracked not hidden: the station table has no Kannada district "
-    "name, and station.name_kn is the full 'ಬೆಳಗಾವಿ ನಗರ'. A Kannada question "
-    "carrying a case suffix — ಬೆಳಗಾವಿಯಲ್ಲಿ — therefore resolves to no place "
-    "filter and the answer silently widens to the whole state. Fixing it is a "
-    "corpus change (Kannada district names) plus a layer.yaml vocabulary entry, "
-    "not a matcher change."))
-def test_a_kannada_place_name_with_a_case_suffix_resolves():
+@pytest.mark.parametrize("question,district", [
+    ("ಬೆಳಗಾವಿಯಲ್ಲಿ ಎಷ್ಟು ಪ್ರಕರಣಗಳು", "Belagavi"),
+    ("ಮೈಸೂರಿನಲ್ಲಿ ಎಷ್ಟು ಪ್ರಕರಣಗಳು", "Mysuru"),
+    ("ತುಮಕೂರಿನಲ್ಲಿ ಎಷ್ಟು ಪ್ರಕರಣಗಳು", "Tumakuru"),
+    ("ಬೆಂಗಳೂರಿನಲ್ಲಿ ಎಷ್ಟು ಪ್ರಕರಣಗಳು", "Bengaluru City"),
+])
+def test_a_kannada_place_name_with_a_case_suffix_resolves(question, district):
+    """The station table holds district in English only.
+
+    So a Kannada question resolved to NO place filter and the answer silently
+    widened to the whole state, under a heading naming the district the officer
+    asked for. District names now live in the layer's value vocabulary, in both
+    scripts, including the oblique stem that ‑ೂರು names take (ಮೈಸೂರು becomes
+    ಮೈಸೂರಿನಲ್ಲಿ, so a prefix match on the nominative fails).
+    """
     from yelda.db import connect, fetch_all
-    from yelda.semantic.resolver import resolve_stations
+    from yelda.semantic.resolver import resolve
 
     conn = connect()
     stations = fetch_all(conn, "SELECT id, code, name, name_kn, district FROM station")
-    got = [(f.dimension, f.value) for f in resolve_stations("ಬೆಳಗಾವಿಯಲ್ಲಿ ಎಷ್ಟು ಪ್ರಕರಣಗಳು", stations)]
-    assert got, "no place filter resolved from a Kannada locative"
+    candidates, _signal = resolve(question, stations=stations)
+    assert candidates, f"{question!r} did not resolve at all"
+    got = [(f.dimension, f.value) for f in candidates[0].filters]
+    assert ("district", district) in got, (
+        f"{question!r} resolved to {got}; without a place filter the answer "
+        f"covers all of Karnataka while claiming to be about {district}"
+    )
+
+
+@pytest.mark.parametrize("question,district", [
+    ("cases in Gulbarga", "Kalaburagi"),
+    ("cases in Bijapur", "Vijayapura"),
+    ("cases in Bangalore", "Bengaluru City"),
+    ("cases in Mysore", "Mysuru"),
+])
+def test_a_former_district_name_resolves_to_the_current_one(question, district):
+    """Gulbarga→Kalaburagi and Bijapur→Vijayapura were 2014 renames.
+
+    FIRs, court records and officers all still use both forms. A rename is not
+    a different district, and refusing the old name would refuse the way half
+    the force writes.
+    """
+    from yelda.db import connect, fetch_all
+    from yelda.semantic.resolver import resolve
+
+    conn = connect()
+    stations = fetch_all(conn, "SELECT id, code, name, name_kn, district FROM station")
+    candidates, _signal = resolve(question, stations=stations)
+    assert candidates, f"{question!r} did not resolve at all"
+    got = [(f.dimension, f.value) for f in candidates[0].filters]
+    assert ("district", district) in got, f"{question!r} resolved to {got}"
+
+
+def test_a_city_name_is_never_widened_to_its_district():
+    """Naming a station must not silently answer for the whole district."""
+    from yelda.db import connect, fetch_all
+    from yelda.semantic.resolver import resolve
+
+    conn = connect()
+    stations = fetch_all(conn, "SELECT id, code, name, name_kn, district FROM station")
+    candidates, _signal = resolve("cases in Belagavi City", stations=stations)
+    got = [(f.dimension, f.value) for f in candidates[0].filters]
+    assert ("station", "Belagavi City") in got
+    assert not any(d == "district" for d, _v in got), (
+        f"a station question also carries a district filter: {got}"
+    )
 
 
 # --- every turn type survives the round trip -------------------------------

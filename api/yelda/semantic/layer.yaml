@@ -127,6 +127,36 @@ dimensions:
     join: [fir_station]
     synonyms_en: [district, by district, per district]
     synonyms_kn: [ಜಿಲ್ಲೆ, ಜಿಲ್ಲಾವಾರು]
+    # District NAMES, not just the word "district".
+    #
+    # The station table stores district in English only, so a Kannada question
+    # resolved to no place filter at all and the answer silently widened to the
+    # whole state — under a heading naming the district the officer asked for.
+    # An officer writing ಬೆಳಗಾವಿಯಲ್ಲಿ got statewide figures labelled Belagavi.
+    #
+    # Former official names are included because they are still what people say
+    # and write: Gulbarga was renamed Kalaburagi and Bijapur was renamed
+    # Vijayapura in 2014, and FIRs, court records and officers all still use
+    # both. A rename is not a different district.
+    #
+    # City names are NOT aliased to districts here. "Mangaluru" and "Hubballi"
+    # are places inside a district, and mapping them to the district would
+    # silently widen the scope — the failure this block exists to fix.
+    values:
+      Ballari: [ballari, bellary, ಬಳ್ಳಾರಿ]
+      Belagavi: [belagavi, belgaum, ಬೆಳಗಾವಿ]
+      # Names ending in ‑ೂರು change stem in the oblique: ಮೈಸೂರು becomes
+      # ಮೈಸೂರಿನಲ್ಲಿ, not ಮೈಸೂರುಯಲ್ಲಿ. A prefix match on the nominative therefore
+      # fails on the form an officer actually writes, so the oblique stem is
+      # listed too. Names ending in ‑ಿ (ಬೆಳಗಾವಿ) or a consonant (ಧಾರವಾಡ) keep
+      # their stem and need no extra entry.
+      Bengaluru City: [bengaluru city, bengaluru, bangalore, ಬೆಂಗಳೂರು, ಬೆಂಗಳೂರಿನ]
+      Dakshina Kannada: [dakshina kannada, ದಕ್ಷಿಣ ಕನ್ನಡ]
+      Dharwad: [dharwad, ಧಾರವಾಡ]
+      Kalaburagi: [kalaburagi, gulbarga, ಕಲಬುರಗಿ, ಗುಲಬರ್ಗಾ]
+      Mysuru: [mysuru, mysore, ಮೈಸೂರು, ಮೈಸೂರಿನ]
+      Tumakuru: [tumakuru, tumkur, ತುಮಕೂರು, ತುಮಕೂರಿನ]
+      Vijayapura: [vijayapura, bijapur, ವಿಜಯಪುರ, ಬಿಜಾಪುರ]
 
   - name: division
     sql: station.division
