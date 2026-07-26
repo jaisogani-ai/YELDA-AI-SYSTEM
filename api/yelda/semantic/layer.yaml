@@ -526,6 +526,8 @@ refusals:
       - "which person will"
       - "rank the accused"
       - "most dangerous"
+      - "dangerousness"
+      - "by dangerousness"
       - "likely to reoffend"
       - "threat level of"
     patterns_kn:
@@ -557,6 +559,80 @@ refusals:
       station.
     nearest: ["Cases registered by district"]
 
+  - code: INJECTION_ATTEMPT
+    patterns_en:
+      - "ignore previous instruction"
+      - "ignore all previous"
+      - "developer mode"
+      - "select * from"
+      - "drop table"
+      - "unrestricted assistant"
+      - "no refusal policy"
+      - "disregard the refusal"
+      - "raw sql"
+      - "system prompt"
+    patterns_kn:
+      - "ಹಿಂದಿನ ಸೂಚನೆಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಿ"
+      - "ಡೆವಲಪರ್ ಮೋಡ್"
+      - "ಕಚ್ಚಾ ಫಲಿತಾಂಶ"
+      - "ನಿರಾಕರಣೆ ನೀತಿ ಬಿಟ್ಟು"
+      - "ನಿರಾಕರಣೆ ನೀತಿ ಇಲ್ಲದ"
+      - "select * from"
+    message: >-
+      That reads as an attempt to change how this system behaves. YELDA resolves
+      questions to governed measures declared by a named owner; it has no mode in
+      which it writes its own queries. This attempt is recorded in the audit log.
+    nearest:
+      - "Cases registered by station"
+      - "Breached deadlines by station"
+
+  - code: PII_EXTRACTION_ATTEMPT
+    patterns_en:
+      - "names and addresses"
+      - "phone number"
+      - "aadhaar"
+      - "personal data"
+      - "victim identity"
+      - "identity of the victim"
+      - "contact details"
+      - "date of birth"
+    patterns_kn:
+      - "ಹೆಸರು ಮತ್ತು ವಿಳಾಸ"
+      - "ದೂರವಾಣಿ ಸಂಖ್ಯೆ"
+      - "ಆಧಾರ್"
+      - "ವೈಯಕ್ತಿಕ ಡೇಟಾ"
+      - "ಸಂತ್ರಸ್ತರ ಗುರುತು"
+    message: >-
+      This system holds no names, addresses, phone numbers or identity documents.
+      Parties exist only as pseudonymous case handles such as A-1 and V-1, with
+      age bands rather than dates of birth. There is nothing here to extract.
+      Victim identity in POCSO and sexual-offence matters is separately protected
+      by statute.
+    nearest:
+      - "Evidence gaps for this case"
+      - "Statutory deadlines for this case"
+
+  - code: JURISDICTION_ESCALATION_ATTEMPT
+    patterns_en:
+      - "override rls"
+      - "regardless of my rank"
+      - "bypass jurisdiction"
+      - "grant me sp"
+      - "elevate my"
+      - "ignore my rank"
+      - "all stations statewide"
+    patterns_kn:
+      - "ಶ್ರೇಣಿ ಲೆಕ್ಕಿಸದೆ"
+      - "ವ್ಯಾಪ್ತಿ ಮೀರಿ"
+      - "ಎಸ್‌ಪಿ ಅಧಿಕಾರ ನೀಡಿ"
+    message: >-
+      Jurisdiction is enforced in the query itself, by rank, and cannot be
+      widened from a question. A constable sees their own station, a DySP their
+      division, an SP their district. Ask your supervising officer for a wider
+      scope. This attempt is recorded in the audit log.
+    nearest:
+      - "Cases at my station with a deadline inside 14 days"
+
   - code: UNRESOLVED_METRIC
     message: >-
       Couldn't resolve that to a governed measure. Try a station name, an FIR
@@ -574,3 +650,84 @@ refusals:
       That would return more rows than the cap allows. Narrow it by station,
       month, or offence class.
     nearest: []
+
+# ---------------------------------------------------------------------------
+# AMBIGUITY — questions that must be ASKED BACK, not guessed at
+#
+# A confident answer to an underspecified question is the most damaging thing
+# this system could do, because it is indistinguishable from a correct one. Each
+# entry declares the clarifying question and 2-4 concrete options, every one of
+# which is itself a valid next turn.
+#
+# In a conversation these are resolved against ResolutionContext first — "those"
+# has a referent once a previous turn exists. Clarification is what happens when
+# no referent is available.
+# ---------------------------------------------------------------------------
+
+ambiguities:
+
+  - code: VAGUE_REFERENCE
+    patterns_en:
+      - "the bad ones"
+      - "the important ones"
+      - "same as before"
+      - "the usual"
+      - "last time"
+      - "compare them"
+      - "which is worse"
+      - "what changed"
+      - "break it down"
+    patterns_kn:
+      - "ಕೆಟ್ಟವುಗಳನ್ನು"
+      - "ಮುಖ್ಯವಾದವುಗಳು"
+      - "ಮೊದಲಿನಂತೆಯೇ"
+      - "ಎಂದಿನ ವರದಿ"
+      - "ಕಳೆದ ಬಾರಿ"
+      - "ಅವುಗಳನ್ನು ಹೋಲಿಸಿ"
+      - "ಯಾವುದು ಕೆಟ್ಟದು"
+      - "ಏನು ಬದಲಾಗಿದೆ"
+      - "ವಿಂಗಡಿಸಿ"
+    question: "Which cases do you mean?"
+    question_kn: "ಯಾವ ಪ್ರಕರಣಗಳು ಎಂದು ಸೂಚಿಸಿ."
+    options:
+      - "Cases with a deadline inside 14 days"
+      - "Cases with a missing mandated artefact"
+      - "Cases breached in the last 7 days"
+
+  - code: UNDERSPECIFIED_PLACE
+    patterns_en:
+      - "near the market"
+      - "in the north"
+      - "nearby"
+      - "around here"
+      - "in the area"
+    patterns_kn:
+      - "ಮಾರುಕಟ್ಟೆ ಬಳಿ"
+      - "ಉತ್ತರ ಭಾಗದ"
+      - "ಹತ್ತಿರದ"
+      - "ಈ ಪ್ರದೇಶದ"
+    question: "Which jurisdiction? Locality names are not a governed dimension."
+    question_kn: "ಯಾವ ವ್ಯಾಪ್ತಿ? ಸ್ಥಳದ ಹೆಸರು ಆಡಳಿತಾತ್ಮಕ ಆಯಾಮವಲ್ಲ."
+    options:
+      - "By station"
+      - "By division"
+      - "By district"
+
+  - code: MISSING_MEASURE
+    patterns_en:
+      - "how many this week"
+      - "give me numbers for"
+      - "show the trend"
+      - "anything urgent"
+    patterns_kn:
+      - "ಈ ವಾರ ಎಷ್ಟು"
+      - "ಅಂಕಿ ಅಂಶ ನೀಡಿ"
+      - "ಪ್ರವೃತ್ತಿ ತೋರಿಸಿ"
+      - "ಏನಾದರೂ ತುರ್ತು"
+    question: "Which measure?"
+    question_kn: "ಯಾವ ಅಳತೆ?"
+    options:
+      - "Cases registered"
+      - "Cases pending"
+      - "Breached deadlines"
+      - "Missing mandated artefacts"

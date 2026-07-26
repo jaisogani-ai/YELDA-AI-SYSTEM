@@ -84,6 +84,20 @@ class RefusalSignal:
     matched_phrase: str | None = None
 
 
+@dataclass
+class ClarificationSignal:
+    """A question asked back, with concrete options.
+
+    Distinct from refusal: the system CAN answer, it just does not yet know
+    which question was asked. Each option is itself a valid next turn.
+    """
+    code: str
+    question: str
+    question_kn: str
+    options: list[str]
+    matched_phrase: str | None = None
+
+
 # ---------------------------------------------------------------------------
 # Synonym index
 # ---------------------------------------------------------------------------
@@ -169,6 +183,29 @@ def detect_refusal(question: str) -> RefusalSignal | None:
                     code=refusal["code"],
                     message=" ".join(refusal["message"].split()),
                     nearest=refusal.get("nearest") or [],
+                    matched_phrase=pattern,
+                )
+    return None
+
+
+def detect_ambiguity(question: str) -> ClarificationSignal | None:
+    """Catch questions that are underspecified rather than unanswerable.
+
+    Runs AFTER refusal detection — a person-scoring request phrased vaguely is
+    still a person-scoring request — and BEFORE resolution, so that "cases near
+    the market" asks which jurisdiction instead of silently answering for the
+    whole district.
+    """
+    q = normalise(question)
+    for amb in load_layer().get("ambiguities") or []:
+        patterns = (amb.get("patterns_en") or []) + (amb.get("patterns_kn") or [])
+        for pattern in patterns:
+            if normalise(pattern) in q:
+                return ClarificationSignal(
+                    code=amb["code"],
+                    question=amb["question"],
+                    question_kn=amb.get("question_kn", amb["question"]),
+                    options=list(amb.get("options") or []),
                     matched_phrase=pattern,
                 )
     return None
@@ -262,12 +299,45 @@ def resolve_stations(question: str, station_names: list[dict]) -> list[Filter]:
     return out
 
 
+# Words that carry no semantic load for resolution. Anything OUTSIDE this set
+# that no matched phrase accounts for is content the system did not understand.
+_STOPWORDS = {
+    "how", "many", "much", "what", "which", "who", "is", "are", "was", "were",
+    "the", "a", "an", "of", "in", "for", "by", "per", "at", "on", "to", "and",
+    "me", "my", "show", "give", "list", "get", "do", "does", "did", "this",
+    "that", "these", "those", "there", "here", "it", "s", "please", "tell",
+    "number", "count", "total", "all", "any", "some", "wise", "each", "last",
+    "next", "this", "past", "top", "cases", "case", "crime", "crimes",
+    "ಎಷ್ಟು", "ಯಾವ", "ಯಾರು", "ಏನು", "ಮತ್ತು", "ಈ", "ಆ", "ನನ್ನ", "ತೋರಿಸಿ",
+    "ನೀಡಿ", "ಸಂಖ್ಯೆ", "ಒಟ್ಟು", "ಪ್ರಕರಣ", "ಪ್ರಕರಣಗಳು", "ಪ್ರಕರಣಗಳ", "ಅಪರಾಧ",
+    "ಅಪರಾಧಗಳ", "ಇದೆ", "ಆಗಿವೆ", "ಮಾಡಿ", "ಬಗ್ಗೆ",
+}
+
+
+def unexplained_tokens(question: str, covered: list[str]) -> list[str]:
+    """Content words in the question that no matched phrase accounts for.
+
+    This is the guard against BLUFFING. Without it, "cases transferred to CID"
+    matches the bare entity 'cases', falls back to its default metric, and
+    answers a confident number for a question the system does not model at all —
+    which is indistinguishable, to the officer reading it, from a correct answer.
+
+    Every phrase the resolver matched (metric, dimension, dimension value,
+    station name, time window) is removed from the question; whatever content
+    remains is what was not understood.
+    """
+    remaining = normalise(question)
+    for phrase in sorted(covered, key=len, reverse=True):
+        remaining = remaining.replace(normalise(phrase), " ")
+    return [t for t in tokenize(remaining) if t not in _STOPWORDS and len(t) > 2]
+
+
 def resolve(
     question: str,
     stations: list[dict] | None = None,
     now: datetime | None = None,
     max_candidates: int = 4,
-) -> tuple[list[Resolution], RefusalSignal | None]:
+) -> tuple[list[Resolution], RefusalSignal | ClarificationSignal | None]:
     """Produce ranked candidate resolutions.
 
     Returns (candidates, refusal). If refusal is not None, candidates is empty
@@ -282,17 +352,25 @@ def resolve(
     if refusal:
         return [], refusal
 
+    ambiguity = detect_ambiguity(question)
+    if ambiguity:
+        return [], ambiguity
+
     idx = index()
     q = normalise(question)
     tokens = set(tokenize(question))
 
     metric_hits = _phrase_hits(q, idx.metric_phrases)
 
+    used_fallback = False
     if not metric_hits:
         # Fallback: the question names an entity but no measure of it.
         # "theft cases by district" is a count of cases; refusing it would be
         # pedantry, and the default metric is declared in layer.yaml rather
         # than guessed at here.
+        #
+        # But this path is ONLY safe when the rest of the question is fully
+        # accounted for. See the coverage gate below.
         for phrase, entity in idx.entity_phrases:
             if phrase in q:
                 metric = idx.metrics_by_name.get(entity["default_metric"])
@@ -300,6 +378,7 @@ def resolve(
                     # weight 1.6 offsets the generic-opener penalty below: the
                     # phrase IS generic, but here it is the only signal there is.
                     metric_hits = [(phrase, metric, 1.6)]
+                    used_fallback = True
                     break
 
     if not metric_hits:
@@ -346,6 +425,25 @@ def resolve(
 
     m = re.search(r"\btop (\d+)\b", q)
     limit = int(m.group(1)) if m else None
+
+    # --- coverage gate ----------------------------------------------------
+    covered = [p for p, _m, _w in metric_hits]
+    covered += [p for p, _d in _phrase_hits(q, idx.dimension_phrases)]
+    covered += [f.source_phrase for f in filters]
+    if window:
+        covered.append(window.source_phrase)
+    leftover = unexplained_tokens(question, covered)
+
+    if used_fallback and leftover:
+        # The question named a thing this system knows about, but the substance
+        # of what was asked about it is not modelled. Answering the default
+        # metric here is bluffing: "cases transferred to CID" is not "cases
+        # registered", and returning the latter as though it were the former is
+        # worse than declining.
+        return [], refusal_by_code(
+            "UNRESOLVED_METRIC",
+            "Not modelled: " + ", ".join(f"'{t}'" for t in leftover[:3]) + ".",
+        )
 
     candidates: list[Resolution] = []
     for metric, score, phrases in sorted(scored.values(), key=lambda t: -t[1]):

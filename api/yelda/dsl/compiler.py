@@ -335,7 +335,16 @@ def compile_query(resolution: Resolution, principal: Principal) -> CompiledQuery
 
     resolved: list[str] = []
     def add_join(name: str) -> None:
-        if name in resolved or name not in joins:
+        if name not in joins:
+            # A dimension referencing a join that does not exist must fail
+            # loudly. Silently skipping it emits a query whose WHERE clause
+            # references a table not in the FROM — or worse, one that happens to
+            # parse and returns a number computed over the wrong relation.
+            # Found by the break_join mutation in the eval harness.
+            raise UnsafeSemanticLayer(
+                f"semantic layer references undeclared join: {name}"
+            )
+        if name in resolved:
             return
         target = re.search(r"JOIN\s+(\w+)", joins[name]["sql"])
         if target and target.group(1) in already_present:

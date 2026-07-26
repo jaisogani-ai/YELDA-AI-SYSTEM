@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+#
+# YELDA pre-commit hook.
+#
+# 1. HOLDOUT CONTAMINATION
+#    Refuses a commit that stages semantic/layer.yaml when the frozen eval
+#    holdout has been read since the last commit. Tuning the semantic layer
+#    after seeing holdout answers is exactly the overfitting the split exists to
+#    prevent, and it is invisible in a diff.
+#
+# 2. RAW HEX LITERALS
+#    Refuses a commit containing a colour literal in a component. Semantic
+#    tokens carry meaning; #FF6B4A does not. tokens.css is the only exception.
+#
+# Both are bypassable with --no-verify. That is deliberate: a guard that cannot
+# be bypassed gets deleted, and bypassing it knowingly is better than either.
+#
+# Install:  git config core.hooksPath tools/hooks
+
+set -uo pipefail
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+FAIL=0
+
+# --- 1. holdout contamination ---------------------------------------------
+MARKER="$REPO_ROOT/.holdout-accessed"
+LAYER_STAGED=$(git diff --cached --name-only | grep -c 'semantic/layer.yaml' || true)
+
+if [ "$LAYER_STAGED" -gt 0 ] && [ -f "$MARKER" ]; then
+  LAST_COMMIT_EPOCH=$(git log -1 --format=%ct 2>/dev/null || echo 0)
+  MARKER_EPOCH=$(stat -f %m "$MARKER" 2>/dev/null || stat -c %Y "$MARKER" 2>/dev/null || echo 0)
+  if [ "$MARKER_EPOCH" -gt "$LAST_COMMIT_EPOCH" ]; then
+    echo ""
+    echo "  BLOCKED — holdout contamination"
+    echo ""
+    echo "  semantic/layer.yaml is staged, and the frozen eval holdout was read"
+    echo "  at $(head -1 "$MARKER")"
+    echo "  which is after the last commit."
+    echo ""
+    echo "  Tuning the semantic layer against holdout failures makes the holdout"
+    echo "  number meaningless. Either:"
+    echo ""
+    echo "    - revert the layer change, or"
+    echo "    - commit it separately and state in the message that it was made"
+    echo "      with holdout knowledge, then re-split the gold set."
+    echo ""
+    echo "  To proceed anyway:  git commit --no-verify"
+    echo ""
+    FAIL=1
+  fi
+fi
+
+# --- 2. raw hex literals in components ------------------------------------
+HEX_OFFENDERS=$(git diff --cached --name-only --diff-filter=ACM \
+  | grep -E '^web/.*\.(tsx|ts|jsx|js)$' || true)
+
+if [ -n "$HEX_OFFENDERS" ]; then
+  while IFS= read -r f; do
+    [ -f "$REPO_ROOT/$f" ] || continue
+    HITS=$(grep -nE '#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b' "$REPO_ROOT/$f" \
+           | grep -v 'tokens.css' || true)
+    if [ -n "$HITS" ]; then
+      echo ""
+      echo "  BLOCKED — raw colour literal in $f"
+      echo "$HITS" | sed 's/^/      /'
+      echo ""
+      echo "  Colour must come from a semantic token in web/app/tokens.css."
+      echo "  --clock-breached carries meaning; a hex literal does not."
+      echo ""
+      FAIL=1
+    fi
+  done <<< "$HEX_OFFENDERS"
+fi
+
+exit $FAIL

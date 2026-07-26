@@ -26,6 +26,7 @@ from typing import Any
 from ..dsl.compiler import CompiledQuery, Principal, compile_query
 from ..semantic.resolver import (
     CONFIDENCE_FLOOR,
+    ClarificationSignal,
     RefusalSignal,
     Resolution,
     refusal_by_code,
@@ -48,6 +49,7 @@ class AnswerObject:
     provenance: dict
     confidence: dict
     refusal: dict | None
+    clarification: dict | None
     caveat: str
     audit_ref: str | None
     response_hash: str
@@ -154,10 +156,12 @@ def build_answer(
     language = _detect_language(question)
     aid = _answer_id(question, now)
 
-    candidates, refusal = resolve(question, stations=stations, now=now)
+    candidates, signal = resolve(question, stations=stations, now=now)
 
-    if refusal is not None:
-        return _refusal_answer(aid, refusal, now, started, language)
+    if isinstance(signal, ClarificationSignal):
+        return _clarification_answer(aid, signal, now, started, language)
+    if signal is not None:
+        return _refusal_answer(aid, signal, now, started, language)
 
     executed = []
     for cand in candidates:
@@ -267,6 +271,7 @@ def build_answer(
             ),
         },
         refusal=None,
+        clarification=None,
         caveat=metric.get("caveat", f"As of {now.date().isoformat()}."),
         audit_ref=None,
         response_hash=_hash_response(body),
@@ -298,6 +303,7 @@ def _refusal_answer(
             "metric_owner": None,
         },
         confidence={"score": 0.0, "tier": "low", "basis": f"refused: {signal.code}"},
+        clarification=None,
         refusal={
             "reason_code": signal.code,
             "explanation": signal.message,
@@ -305,6 +311,44 @@ def _refusal_answer(
             "nearest_answerable": signal.nearest,
         },
         caveat="No data was read. This question was declined before any query ran.",
+        audit_ref=None,
+        response_hash=_hash_response(payload),
+        latency_ms=int((time.perf_counter() - started) * 1000),
+    )
+
+
+def _clarification_answer(
+    aid: str, signal: ClarificationSignal, now: datetime, started: float, language: str
+) -> AnswerObject:
+    """A question asked back. Not an error, and not a refusal.
+
+    The system can answer; it does not yet know which question was asked. Each
+    option is a complete, valid next turn, so the officer never has to rephrase
+    from scratch.
+    """
+    payload = {"clarification": signal.code, "answer_id": aid}
+    return AnswerObject(
+        answer_id=aid,
+        response_type="CLARIFICATION",
+        value=None,
+        compiled_query=None,
+        provenance={
+            "fir_ids": [], "fir_ids_truncated": False, "tables_touched": [],
+            "rows_touched": 0, "as_of": now.replace(microsecond=0).isoformat(),
+            "data_source": "synthetic", "semantic_version": SEMANTIC_VERSION,
+            "metric_owner": None,
+        },
+        confidence={"score": 0.0, "tier": "low", "basis": f"ambiguous: {signal.code}"},
+        refusal=None,
+        clarification={
+            "reason_code": signal.code,
+            "question": signal.question if language == "en" else signal.question_kn,
+            "question_en": signal.question,
+            "question_kn": signal.question_kn,
+            "options": signal.options,
+            "matched_phrase": signal.matched_phrase,
+        },
+        caveat="No data was read. This question needs one more detail before it can be answered.",
         audit_ref=None,
         response_hash=_hash_response(payload),
         latency_ms=int((time.perf_counter() - started) * 1000),
