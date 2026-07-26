@@ -169,6 +169,9 @@ cover.
 | [DESIGN.md](DESIGN.md) | Token plan **plus** the self-critique — where the first instinct was a generic default and what changed |
 | [DECISIONS.md](DECISIONS.md) | Every tradeoff with reasoning, including three real bugs found during the build |
 | [contrast-report.md](contrast-report.md) | Computed WCAG ratios, greyscale and deuteranopia analysis. Generated from `tokens.css` so it cannot drift |
+| [PS1_COVERAGE.md](PS1_COVERAGE.md) | §1–§10 graded strictly: 23 BUILT, 5 PARTIAL, 1 REFUSED, 3 GAP |
+| [IMPACT.md](IMPACT.md) | Every capability tied to a sourced Karnataka number |
+| [SECTION5.md](SECTION5.md) | The §5 boundary — what we refused and the evidence for refusing |
 | [EVAL.md](EVAL.md) | Dev vs. frozen holdout, seven tiers, mutation sensitivity, bias audit, limitations |
 | [THREATS.md](THREATS.md) | Misuse analysis, with a section naming what is **not** adequately controlled |
 
