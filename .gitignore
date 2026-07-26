@@ -18,3 +18,8 @@ web/out/
 
 # Local dev-server launch config
 .claude/
+
+# Secrets. Never committed. `.env.example` is the committed template.
+.env
+.env.*
+!.env.example
