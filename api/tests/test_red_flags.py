@@ -16,7 +16,16 @@ import pytest
 from yelda.provenance import DataSource, RETENTION_POLICY, policy_report
 
 API_ROOT = Path(__file__).resolve().parents[1] / "yelda"
-WEB_ROOT = Path(__file__).resolve().parents[2] / "web"
+# The Next.js client lives at the repository root, so its source is app/,
+# components/ and lib/ rather than a single web/ tree. Scanning the root
+# itself would drag in node_modules, .next and the exported client/.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+WEB_DIRS = [REPO_ROOT / d for d in ("app", "components", "lib")]
+
+
+def _web_glob(*patterns: str) -> list[Path]:
+    return [p for d in WEB_DIRS if d.exists()
+            for pat in patterns for p in d.rglob(pat)]
 
 
 def _py_files() -> list[Path]:
@@ -24,11 +33,7 @@ def _py_files() -> list[Path]:
 
 
 def _web_files() -> list[Path]:
-    if not WEB_ROOT.exists():
-        return []
-    return [p for p in WEB_ROOT.rglob("*.tsx")
-            if "node_modules" not in str(p)] + \
-           [p for p in WEB_ROOT.rglob("*.ts") if "node_modules" not in str(p)]
+    return _web_glob("*.tsx", "*.ts")
 
 
 # --- 1. no facial recognition, anywhere ------------------------------------
@@ -84,9 +89,7 @@ def test_redaction_never_uses_blur_or_pixelation():
     """
     banned = re.compile(r"(filter:\s*blur|backdrop-filter:\s*blur|pixelat|mosaic)",
                         re.IGNORECASE)
-    targets = _web_files() + [p for p in WEB_ROOT.rglob("*.css")
-                              if "node_modules" not in str(p)] \
-        if WEB_ROOT.exists() else []
+    targets = _web_files() + _web_glob("*.css")
     for path in targets:
         text = path.read_text()
         for m in banned.finditer(text):

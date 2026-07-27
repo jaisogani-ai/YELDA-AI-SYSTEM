@@ -1,6 +1,6 @@
 """Generate contrast-report.md from the live token file.
 
-Reads web/app/tokens.css so the report cannot drift from the palette it claims
+Reads app/tokens.css so the report cannot drift from the palette it claims
 to describe. Run: python3 tools/contrast_report.py
 """
 
@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOKENS = ROOT / "web" / "app" / "tokens.css"
+TOKENS = ROOT / "app" / "tokens.css"
 OUT = ROOT / "contrast-report.md"
 
 AA_NORMAL = 4.5
@@ -105,7 +105,7 @@ def main() -> None:
     L: list[str] = [
         "# contrast-report.md",
         "",
-        "Generated from `web/app/tokens.css` by `tools/contrast_report.py`, so the",
+        "Generated from `app/tokens.css` by `tools/contrast_report.py`, so the",
         "numbers cannot drift from the palette they describe. Re-run after any token",
         "change.",
         "",

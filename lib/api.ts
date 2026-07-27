@@ -68,7 +68,14 @@ export interface AnswerObject {
   } | null;
   compiled_query: {
     dsl: string; sql_shape: string; param_count: number;
-    metrics_used: string[]; row_cap: number; rls_applied: string;
+    metrics_used: string[]; group_by: string[];
+    // Surfaced so a conversation can carry the previous turn's filters into the
+    // next one — see the compiled payload in api/yelda/answer/builder.py.
+    filters: {
+      dimension: string; operator: string;
+      value: string | number | boolean | null; source_phrase: string;
+    }[];
+    row_cap: number; rls_applied: string;
     semantic_version: string;
   } | null;
   provenance: {
@@ -80,6 +87,11 @@ export interface AnswerObject {
   refusal: {
     reason_code: string; explanation: string; matched_phrase: string | null;
     nearest_answerable: string[];
+  } | null;
+  clarification: {
+    reason_code: string; question: string;
+    question_en: string; question_kn: string;
+    options: string[]; matched_phrase: string | null;
   } | null;
   caveat: string;
   audit_ref: string | null;
@@ -113,8 +125,15 @@ export interface EvidenceReport {
 export interface AgentEntry {
   initials: string; name: string; step: string; read: string;
   concluded: string; citation: string; elapsed_ms: number;
-  rule_weight: number; finding_count: number;
+  rule_weight: number; status: string; finding_count: number;
+  // What VER re-derived the entry from, and what it concluded. `verification`
+  // is null only while a chain is still being assembled.
+  claims: Record<string, unknown>;
   tool_calls: Record<string, unknown>[];
+  contract: Record<string, unknown>;
+  verification: {
+    verdict: "agree" | "disagree" | "cannot-verify"; detail: string;
+  } | null;
 }
 
 export function fmtDate(iso: string): string {

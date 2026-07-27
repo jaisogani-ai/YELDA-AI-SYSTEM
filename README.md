@@ -346,7 +346,7 @@ cd api && .venv/bin/python -m uvicorn yelda.api:app --port 8000
 **3. Start the web client**
 
 ```bash
-cd web && npm install && npm run dev
+npm install && npm run dev
 ```
 
 Open <http://localhost:3000>. Add `?stage=1` for projector-legible surfaces.
@@ -399,9 +399,12 @@ api/                      FastAPI service — no LLM, no outbound calls
     evaluation/           the harness that writes EVAL.md
   tests/                  240 tests, including air-gap enforcement
 
-web/                      Next.js client — Static Generative UI
-  components/             BreachHorizon · AskSurface · EvidenceLedger …
-  app/tokens.css          design tokens; a raw hex in a component is a bug
+app/                      Next.js client — Static Generative UI
+  tokens.css              design tokens; a raw hex in a component is a bug
+components/               BreachHorizon · AskSurface · EvidenceLedger …
+lib/                      typed API client and the answer registry
+package.json              at the repository root, so a git-based deploy
+                          (Catalyst Slate) finds it without configuration
 
 functions/                Zoho Catalyst deployment target
 tools/                    contrast report, Catalyst build, pre-commit hook

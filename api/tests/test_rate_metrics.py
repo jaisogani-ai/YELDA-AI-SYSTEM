@@ -28,7 +28,16 @@ from yelda.population import (
 from yelda.semantic.resolver import load_layer
 from yelda.semantic.validate import _is_mappable, validate
 
-WEB_ROOT = Path(__file__).resolve().parents[2] / "web"
+# The Next.js client lives at the repository root, so its source is app/,
+# components/ and lib/ rather than a single web/ tree. Scanning the root
+# itself would drag in node_modules, .next and the exported client/.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+WEB_DIRS = [REPO_ROOT / d for d in ("app", "components", "lib")]
+
+
+def _web_glob(*patterns: str) -> list[Path]:
+    return [p for d in WEB_DIRS if d.exists()
+            for pat in patterns for p in d.rglob(pat)]
 
 
 @pytest.fixture(scope="module")
@@ -119,13 +128,13 @@ def test_protected_attribute_is_permitted_as_an_equity_measure():
 
 def test_no_choropleth_binds_to_a_raw_count():
     """No map layer in the UI may take a count field as its colour scale."""
-    if not WEB_ROOT.exists():
-        pytest.skip("no web tree")
+    if not any(d.exists() for d in WEB_DIRS):
+        pytest.skip("no client tree")
     banned = re.compile(
         r"(choropleth|fillColor|colorScale|densityFill)[^;\n]{0,80}"
         r"(count|incidents|cases\.registered|cases\.pending)",
         re.IGNORECASE)
-    for path in list(WEB_ROOT.rglob("*.tsx")) + list(WEB_ROOT.rglob("*.ts")):
+    for path in _web_glob("*.tsx", "*.ts"):
         if "node_modules" in str(path):
             continue
         hit = banned.search(path.read_text())

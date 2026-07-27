@@ -40,6 +40,8 @@ worse than one that is labelled.
 
 ```
 catalyst.json                       project config
+package.json                        the Next.js client, AT THE REPOSITORY ROOT
+app/ components/ lib/               its source
 functions/
   yelda_api/
     catalyst-config.json            advancedio · python3.9 · 512MB · 30s
@@ -47,8 +49,21 @@ functions/
     requirements.txt                exact pins
     yelda.db                        seeded corpus, read-only (~20 MB)
     vendor/yelda/                   the application package, vendored
-client/                             Next.js static export
+client/                             Next.js static export (build artefact)
 ```
+
+**Why the client lives at the root and not in `web/`.** A git-based deploy —
+Catalyst Slate, and every service shaped like it — clones the repository and
+runs `npm install` in the clone root. With the app one directory down, that
+install fails before the build stage is ever reached:
+
+```
+npm error enoent Could not read package.json:
+  ENOENT: no such file or directory, open '/catalyst/YELDA-AI-SYSTEM/package.json'
+```
+
+The root is where the tooling looks, so that is where the manifest is. Nothing
+about the app changed — only its depth.
 
 **Why the package is vendored.** Catalyst installs `requirements.txt` in its
 build container but knows nothing about this repo's layout. `tools/build_catalyst.sh`
@@ -119,8 +134,8 @@ out — not a FastAPI test client):
 
 ## The client, and the route change it forced
 
-Catalyst Client hosting serves static files. `CATALYST_EXPORT=1 npx next build`
-produces a static export.
+Catalyst Client hosting serves static files. `npm run export`
+(`CATALYST_EXPORT=1 next build`) produces a static export.
 
 A static export cannot pre-render `/case/[id]`, because case ids are created by
 officers at runtime and there is no correct finite set to bake in. Rather than
@@ -130,6 +145,29 @@ identically in both modes, so what a reviewer sees deployed is what was tested.
 
 Set `NEXT_PUBLIC_API` to the deployed function URL; it defaults to
 `/server/yelda_api`.
+
+---
+
+## The other route: Catalyst Slate (git-based)
+
+Slate clones the repository and builds it as a Node application rather than
+serving a pre-built export. Three things make that work, and all three are in
+the repo rather than in console settings:
+
+| Requirement | Where it is satisfied |
+|---|---|
+| `package.json` in the clone root | it is at the root — see *Structure* above |
+| bind the port Catalyst assigns | `npm start` → `next start -p ${X_ZOHO_CATALYST_LISTEN_PORT:-${PORT:-3000}}` |
+| a build that type-checks | `next build` runs a full `tsc` pass; the response types in `lib/api.ts` match what `api/yelda/answer/builder.py` actually returns |
+
+The one setting that cannot live in the repo is the API base URL. `NEXT_PUBLIC_API`
+is inlined at build time, so it has to be set as a **Slate deployment
+environment variable** before the build — pointing at the deployed
+`yelda_api` function's absolute URL. Slate serves the UI on its own domain, so
+the relative `/server/yelda_api` default does not resolve there.
+
+Slate runs the client only. The Python function still deploys through
+`catalyst deploy`, and the two are independent.
 
 ---
 

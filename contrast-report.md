@@ -1,6 +1,6 @@
 # contrast-report.md
 
-Generated from `web/app/tokens.css` by `tools/contrast_report.py`, so the
+Generated from `app/tokens.css` by `tools/contrast_report.py`, so the
 numbers cannot drift from the palette they describe. Re-run after any token
 change.
 

@@ -13,7 +13,10 @@ from pathlib import Path
 
 import pytest
 
-WEB = Path(__file__).resolve().parents[2] / "web"
+# The Next.js client lives at the repository root (its package.json has to be
+# there for a git-based deploy to find it), so its source is app/, components/
+# and lib/ rather than a single web/ tree.
+WEB = Path(__file__).resolve().parents[2]
 ANSWERS = WEB / "components" / "answers"
 
 

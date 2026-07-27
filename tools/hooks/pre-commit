@@ -59,7 +59,7 @@ fi
 
 # --- 2. raw hex literals in components ------------------------------------
 HEX_OFFENDERS=$(git diff --cached --name-only --diff-filter=ACM \
-  | grep -E '^web/.*\.(tsx|ts|jsx|js)$' || true)
+  | grep -E '^(app|components|lib)/.*\.(tsx|ts|jsx|js)$' || true)
 
 if [ -n "$HEX_OFFENDERS" ]; then
   while IFS= read -r f; do
@@ -71,7 +71,7 @@ if [ -n "$HEX_OFFENDERS" ]; then
       echo "  BLOCKED — raw colour literal in $f"
       echo "$HITS" | sed 's/^/      /'
       echo ""
-      echo "  Colour must come from a semantic token in web/app/tokens.css."
+      echo "  Colour must come from a semantic token in app/tokens.css."
       echo "  --clock-breached carries meaning; a hex literal does not."
       echo ""
       FAIL=1

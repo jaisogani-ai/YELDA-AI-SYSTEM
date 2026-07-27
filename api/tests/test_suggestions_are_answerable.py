@@ -26,7 +26,10 @@ from fastapi.testclient import TestClient
 
 from yelda.api import app
 
-WEB = Path(__file__).resolve().parents[2] / "web"
+# The Next.js client lives at the repository root (its package.json has to be
+# there for a git-based deploy to find it), so its source is app/, components/
+# and lib/ rather than a single web/ tree.
+WEB = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(scope="module")
@@ -67,7 +70,7 @@ def test_the_generated_follow_up_chips_are_all_answerable(client):
     chip: it tells the officer the system does not know what it can do.
     """
     chips = _generated_follow_ups()
-    assert chips, "no follow-up chips found in web/lib/registry.ts"
+    assert chips, "no follow-up chips found in lib/registry.ts"
 
     broken = []
     for chip in chips:

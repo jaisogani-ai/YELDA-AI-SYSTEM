@@ -52,7 +52,7 @@ print("    ok — the vendored package parses as Python 3.9")
 PYCHECK
 
 echo "==> building the client"
-cd "$ROOT/web"
+cd "$ROOT"
 if [ -d node_modules ]; then
   if CATALYST_EXPORT=1 npx next build >/dev/null 2>&1 && [ -d out ]; then
     find "$ROOT/client" -mindepth 1 -not -name "client-package.json" \
@@ -64,7 +64,7 @@ if [ -d node_modules ]; then
     echo "    fix the export or host the UI elsewhere."
   fi
 else
-  echo "    skipped (run npm install in web/ first)"
+  echo "    skipped (run npm install first)"
 fi
 
 echo ""

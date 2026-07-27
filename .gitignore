@@ -8,13 +8,10 @@ yelda.db
 .holdout-accessed
 functions/yelda_api/vendor/
 functions/yelda_api/yelda.db
-client/_next/
-client/*.html
-client/*.txt
-client/case/
-client/audit/
-client/404/
-web/out/
+# The static export is a build artefact. Only the package manifest is tracked.
+client/*
+!client/client-package.json
+out/
 
 # Local dev-server launch config
 .claude/
