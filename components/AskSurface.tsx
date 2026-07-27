@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentEntry, AnswerObject } from "@/lib/api";
-import { API, get, post } from "@/lib/api";
+import { apiBase, get, post } from "@/lib/api";
 import { followUps, select } from "@/lib/registry";
 import { Docket, SyntheticStrip } from "./primitives";
 import { ScalarAnswer } from "./answers/ScalarAnswer";
@@ -83,7 +83,7 @@ export function AskSurface({ demoScript }: { demoScript?: string[] }) {
       purpose: "Investigation support",
     })
       .then((c) => setConvId(c.conversation_id))
-      .catch(() => setError(`Couldn't reach the query service at ${API}.`));
+      .catch(() => setError(`Couldn't reach the query service at ${apiBase()}.`));
   }, []);
 
   const ask = useCallback(
@@ -138,7 +138,7 @@ export function AskSurface({ demoScript }: { demoScript?: string[] }) {
         });
         setPhase("settled");
       } catch {
-        setError(`Couldn't reach the query service at ${API}.`);
+        setError(`Couldn't reach the query service at ${apiBase()}.`);
         setPhase("idle");
       } finally {
         setPending("");

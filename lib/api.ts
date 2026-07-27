@@ -6,16 +6,41 @@
  * displays a figure without it.
  */
 
-export const API = process.env.NEXT_PUBLIC_API ?? "http://127.0.0.1:8000";
+/** Where the query service lives, resolved fresh on every call.
+ *
+ * `NEXT_PUBLIC_API` is inlined by Next at BUILD time, so a deployed bundle that
+ * was built without it can never be corrected by changing an environment
+ * variable — it needs a rebuild. That is a bad property for a hosted demo, so
+ * an operator-set value in localStorage wins over it and can be typed into the
+ * error panel at runtime. Precedence: operator override, then build-time
+ * variable, then local development.
+ */
+export const API_OVERRIDE_KEY = "yelda.api";
+
+export function apiBase(): string {
+  if (typeof window !== "undefined") {
+    const override = window.localStorage.getItem(API_OVERRIDE_KEY);
+    if (override) return override.replace(/\/+$/, "");
+  }
+  return (process.env.NEXT_PUBLIC_API ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
+}
+
+/** Point the client at a query service. Empty string clears the override. */
+export function setApiBase(url: string): void {
+  if (typeof window === "undefined") return;
+  const trimmed = url.trim().replace(/\/+$/, "");
+  if (trimmed) window.localStorage.setItem(API_OVERRIDE_KEY, trimmed);
+  else window.localStorage.removeItem(API_OVERRIDE_KEY);
+}
 
 export async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, { cache: "no-store" });
+  const res = await fetch(`${apiBase()}${path}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`${res.status} ${path}`);
   return res.json();
 }
 
 export async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await fetch(`${apiBase()}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

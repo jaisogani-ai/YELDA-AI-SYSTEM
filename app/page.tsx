@@ -7,7 +7,8 @@ import { BreachHorizon } from "@/components/BreachHorizon";
 import { ProvenanceDrawer } from "@/components/ProvenanceDrawer";
 import { Shell } from "@/components/Shell";
 import { Docket, Notice, Panel, SyntheticStrip } from "@/components/primitives";
-import { API, get } from "@/lib/api";
+import { ApiSetup } from "@/components/ApiSetup";
+import { apiBase, get } from "@/lib/api";
 import type { AnswerObject, Horizon } from "@/lib/api";
 
 export default function HomePage() {
@@ -22,7 +23,7 @@ export default function HomePage() {
     get<Horizon>(`/horizon?days=${days}&limit=140`)
       .then(setHorizon)
       .catch(() => setError(
-        `Couldn't reach the query service at ${API}.`
+        `Couldn't reach the query service at ${apiBase()}.`
       ));
   }, [days]);
 
@@ -93,9 +94,10 @@ export default function HomePage() {
             <div style={{ padding: "var(--space-4)" }}>
               <Notice heading="Query service unavailable">
                 {error}{" "}
-                {API.startsWith("http")
-                  ? <>Start it with <code className="mono">uvicorn yelda.api:app --port 8000</code> from <code className="mono">api/</code>.</>
-                  : <>The function may still be deploying, or <code className="mono">NEXT_PUBLIC_API</code> may point at the wrong path.</>}
+                {apiBase().includes("127.0.0.1") || apiBase().includes("localhost")
+                  ? <>Locally, start it with <code className="mono">uvicorn yelda.api:app --port 8000</code> from <code className="mono">api/</code>. If this is a deployed build, give it the address of the deployed function below.</>
+                  : <>The function may still be deploying, or the address below may be wrong.</>}
+                <ApiSetup />
               </Notice>
             </div>
           )}
