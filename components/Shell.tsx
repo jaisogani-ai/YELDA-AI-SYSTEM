@@ -12,6 +12,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Docket } from "./primitives";
+import { SnapshotNote } from "./SnapshotNote";
 
 const NAV = [
   { href: "/", label: "Breach Horizon", hint: "S1" },
@@ -119,6 +120,7 @@ export function Shell({
 
       <main style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
         {right}
+        <SnapshotNote />
         {children}
       </main>
     </div>

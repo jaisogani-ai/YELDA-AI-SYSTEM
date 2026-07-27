@@ -33,21 +33,89 @@ export function setApiBase(url: string): void {
   else window.localStorage.removeItem(API_OVERRIDE_KEY);
 }
 
+/* --- bundled snapshot ---------------------------------------------------- *
+ *
+ * A recording of this API answering the demo surfaces, captured from the
+ * seeded corpus by tools/capture_snapshot.py. It exists so the client is
+ * demonstrable when the query service is not reachable — a hosted preview with
+ * no function deployed yet, a laptop with nothing running locally.
+ *
+ * It is a RECORDING, not a second implementation: every payload came out of
+ * the real engines and still carries its own `data_source` and provenance, so
+ * nothing renders a figure the API did not produce. Live always wins; the
+ * snapshot is only consulted after a request fails, and the UI says so — see
+ * <SnapshotNote/>. Questions outside the recorded set are not answered from
+ * it, because inventing an answer is the one thing this system must not do.
+ */
+import snapshot from "./snapshot.json";
+
+let servingSnapshot = false;
+
+/** Record that a response came from the bundled recording, once, loudly.
+ *  The event lets <SnapshotNote/> disclose it without every caller threading
+ *  a flag back up through the tree. */
+function markSnapshot(): void {
+  if (servingSnapshot) return;
+  servingSnapshot = true;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("yelda:snapshot"));
+  }
+}
+
+/** True once any response on this page came from the bundled recording. */
+export function isSnapshot(): boolean {
+  return servingSnapshot;
+}
+
+const RECORDED: Record<string, unknown> = snapshot.get as Record<string, unknown>;
+const ANSWERS: Record<string, unknown> = snapshot.ask as Record<string, unknown>;
+
+function recordedGet<T>(path: string): T {
+  const hit = RECORDED[path];
+  if (hit === undefined) throw new Error(`no recorded response for ${path}`);
+  markSnapshot();
+  return hit as T;
+}
+
 export async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${apiBase()}${path}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`${res.status} ${path}`);
-  return res.json();
+  try {
+    const res = await fetch(`${apiBase()}${path}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`${res.status} ${path}`);
+    return await res.json();
+  } catch (live) {
+    try {
+      return recordedGet<T>(path);
+    } catch {
+      throw live;
+    }
+  }
 }
 
 export async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${apiBase()}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`${res.status} ${path}`);
-  return res.json();
+  try {
+    const res = await fetch(`${apiBase()}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`${res.status} ${path}`);
+    return await res.json();
+  } catch (live) {
+    if (path === "/conversations") {
+      markSnapshot();
+      return snapshot.meta.conversation as T;
+    }
+    const question = (body as { question?: string } | null)?.question;
+    if (question && (path === "/ask" || path.endsWith("/turns"))) {
+      const hit = ANSWERS[question.trim()];
+      if (hit !== undefined) {
+        markSnapshot();
+        return hit as T;
+      }
+    }
+    throw live;
+  }
 }
 
 /* --- shapes ------------------------------------------------------------- */

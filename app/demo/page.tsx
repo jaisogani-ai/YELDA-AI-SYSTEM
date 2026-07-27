@@ -14,6 +14,7 @@
 
 import { Suspense } from "react";
 import { AskSurface } from "@/components/AskSurface";
+import { SnapshotNote } from "@/components/SnapshotNote";
 
 const SCRIPT = [
   // 1 · Kannada, to prove the language path is real and not a translation shim
@@ -35,6 +36,7 @@ const SCRIPT = [
 export default function DemoPage() {
   return (
     <Suspense fallback={null}>
+      <SnapshotNote />
       <AskSurface demoScript={SCRIPT} />
     </Suspense>
   );
