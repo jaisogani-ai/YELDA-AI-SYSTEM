@@ -12,6 +12,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Docket } from "./primitives";
+import { isFileMode, routeHref } from "@/lib/nav";
 import { SnapshotNote } from "./SnapshotNote";
 
 const NAV = [
@@ -25,7 +26,12 @@ export function Shell({
 }: { children: React.ReactNode; right?: React.ReactNode }) {
   const pathname = usePathname();
   const [density, setDensity] = useState("comfortable");
+  const [fileMode, setFileMode] = useState(false);
   const [stage, setStage] = useState(false);
+
+  useEffect(() => {
+    setFileMode(isFileMode());
+  }, []);
 
   useEffect(() => {
     setDensity(document.documentElement.dataset.density ?? "comfortable");
@@ -71,10 +77,13 @@ export function Shell({
         <div style={{ display: "grid", gap: 2 }}>
           {NAV.map((n) => {
             const active = pathname === n.href;
+            // Opened from disk there is no router to hand the click to: the
+            // browser has to load the sibling document itself.
+            const NavLink = (fileMode ? "a" : Link) as typeof Link;
             return (
-              <Link
+              <NavLink
                 key={n.href}
-                href={n.href}
+                href={fileMode ? routeHref(n.href) : n.href}
                 style={{
                   display: "flex", justifyContent: "space-between", alignItems: "center",
                   padding: "7px 9px", borderRadius: "var(--radius-button)",
@@ -85,7 +94,7 @@ export function Shell({
               >
                 {n.label}
                 <Docket plain>{n.hint}</Docket>
-              </Link>
+              </NavLink>
             );
           })}
         </div>

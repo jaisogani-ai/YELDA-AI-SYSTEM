@@ -9,6 +9,7 @@ import { Shell } from "@/components/Shell";
 import { Docket, Notice, Panel, SyntheticStrip } from "@/components/primitives";
 import { ApiSetup } from "@/components/ApiSetup";
 import { apiBase, get } from "@/lib/api";
+import { isFileMode, routeHref } from "@/lib/nav";
 import type { AnswerObject, Horizon } from "@/lib/api";
 
 export default function HomePage() {
@@ -119,7 +120,11 @@ export default function HomePage() {
           {horizon && horizon.cases.length > 0 && (
             <BreachHorizon
               horizon={horizon}
-              onSelect={(c) => router.push(`/case?id=${c.fir_id}`)}
+              onSelect={(c) => {
+                const to = `/case?id=${c.fir_id}`;
+                if (isFileMode()) window.location.href = routeHref(to);
+                else router.push(to);
+              }}
             />
           )}
         </Panel>

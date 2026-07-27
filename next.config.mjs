@@ -12,6 +12,16 @@
  */
 const isExport = process.env.CATALYST_EXPORT === "1";
 
+/**
+ * YELDA_PORTABLE=1 builds the demo to run from the filesystem — opened by
+ * double-clicking index.html, with no server of any kind. That needs relative
+ * asset paths, which in turn needs pages at the top level (`/ask.html`, not
+ * `/ask/index.html`), because `./_next/…` resolves against the page's own
+ * directory. The API is left unset so requests fail immediately and the
+ * bundled recording answers instead.
+ */
+const isPortable = process.env.YELDA_PORTABLE === "1";
+
 export default {
   reactStrictMode: true,
 
@@ -21,6 +31,15 @@ export default {
   // libvips over the network at build time; on Catalyst that download timed
   // out and failed the build for a function with no images to optimize.
   images: { unoptimized: true },
+
+  ...(isPortable
+    ? {
+        output: "export",
+        trailingSlash: false,
+        assetPrefix: ".",
+        env: { NEXT_PUBLIC_API: "" },
+      }
+    : {}),
 
   ...(isExport
     ? {
